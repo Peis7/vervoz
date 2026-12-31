@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# TinyASR files are downloaded and checked by `npm run fetch-tinyasr`, never committed
+public/tinyasr/
+*.log
+.DS_Store

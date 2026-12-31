@@ -1,0 +1,46 @@
+{
+  "source": {
+    "repository": "https://github.com/dkaraush/tinyasr",
+    "commit": "c2e03f26442ab2e4b9e14c3919a85eede2f86d84",
+    "huggingface": "https://huggingface.co/TelegramMessenger/TinyASR",
+    "huggingfaceRevision": "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239"
+  },
+  "files": {
+    "en-es-it-pt.tzf.gz": {
+      "upstream": "models/en-es-it-pt.tzf.gz",
+      "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+      "bytes": 32201841,
+      "huggingface": "same bytes"
+    },
+    "silero_vad.onnx.gz": {
+      "upstream": "models/silero_vad.onnx.gz",
+      "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+      "bytes": 1936861,
+      "huggingface": "same bytes"
+    },
+    "tinyasr.wasm": {
+      "upstream": "web/tinyasr.wasm",
+      "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
+      "bytes": 885977,
+      "huggingface": "not published there"
+    },
+    "tinyasr-relaxed.wasm": {
+      "upstream": "web/tinyasr-relaxed.wasm",
+      "sha256": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d",
+      "bytes": 881201,
+      "huggingface": "not published there"
+    },
+    "tinyasr-mt.wasm": {
+      "upstream": "web/tinyasr-mt.wasm",
+      "sha256": "80207fee72bef4b7302531f47707c33529e33c2d49f2e6cb9b9f227e8c91676e",
+      "bytes": 940066,
+      "huggingface": "not published there"
+    },
+    "tinyasr-mt-relaxed.wasm": {
+      "upstream": "web/tinyasr-mt-relaxed.wasm",
+      "sha256": "a129bb4e1eb5beabd3bdf544fc0491c7d3231d2f01aad5d1273eeb960dc4923f",
+      "bytes": 935138,
+      "huggingface": "not published there"
+    }
+  }
+}

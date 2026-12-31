@@ -1,0 +1,75 @@
+# Vervoz
+
+Open source React web app that shows large live captions at in-person events for deaf people. Speech recognition runs in the browser with TinyASR (WebAssembly).
+
+Read `REQUIREMENTS.md` before planning or building a feature. It marks each item as **Decided** or **Proposed**.
+
+## Working agreement
+
+- Decided items are fixed. Raise a conflict with the owner, and do not work around it.
+- Proposed items are not approved. Before the first build step, list the proposals that step depends on and ask about them together. Record each answer in `REQUIREMENTS.md`.
+- Hosting, domain and license are the owner's choices. Do not create accounts, buy anything, deploy or publish without being asked.
+- Follow the build order in `REQUIREMENTS.md`, one step at a time. End each step with something the owner can try.
+
+## Rules that must never break
+
+1. Never send audio over the network.
+2. Never write audio or video to any storage: files, IndexedDB, Cache API, OPFS, localStorage or logs. Do not add a recording or audio export feature, or use `MediaRecorder`.
+3. Never load a model that fails its integrity check, and never offer a way to skip the check.
+4. Do not add a server, API or cloud service that handles audio or captions. Do not use the browser's `SpeechRecognition` API, which may send audio to a server.
+5. Do not imply that Telegram makes or endorses Vervoz.
+
+## TinyASR facts
+
+Read from https://github.com/dkaraush/tinyasr at commit `c2e03f26442ab2e4b9e14c3919a85eede2f86d84` (29 December 2026). Check them again if the version changes.
+
+- `web/index.html` is a working browser demo with live microphone captions and language detection. Study it first. `include/tinyasr.h` and `include/tinylid.h` document the API.
+- Input is mono float audio at 16 kHz. The demo captures it with an `AudioWorklet` and runs recognition in a Web Worker. Keep recognition off the main thread.
+- A session takes exactly one language code. To change language, start a new session.
+- Live events: `commit` holds final words. `partial` holds words that can still change, and replaces the previous partial. `eou` marks a pause where a sentence may end. `replace`, sent at finish when the optional paragraph model is loaded, replaces all committed words.
+- `models/en-es-it-pt.tzf.gz` (about 32 MB) covers English, Spanish, Italian and Portuguese. There are 38 language model files of about 30 to 40 MB, using around 120 MiB of RAM each according to the project.
+- `tinylid.bin.gz` (about 4 MB) detects the language, and `silero_vad.onnx.gz` finds speech. Both run in the same WebAssembly build.
+- The demo does not auto-select Arabic, Thai, Lao, Burmese, Amharic, Belarusian or Cantonese, although it has models for them.
+
+### Traps
+
+- **The demo keeps the whole recording in memory** so it can replay it after a language change. Do not copy that. Use a buffer with a fixed limit, and empty it when it is no longer needed.
+- **Threads need cross-origin isolation** (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`). Set these as real server headers. The demo uses a service worker only because GitHub Pages cannot set them. Models on another origin then need CORS headers. Keep the single-thread build as a fallback.
+- **A Content Security Policy must allow WebAssembly** (`'wasm-unsafe-eval'`). Do not use `'unsafe-eval'`.
+- **Hash the compressed `.gz` bytes**, then unpack them with `DecompressionStream`. If the host adds `Content-Encoding: gzip`, the browser unpacks the file first and the hash will not match.
+- **Browsers can delete saved models.** Call `navigator.storage.persist()`, and handle a missing model at every start.
+- **Not yet tested:** a one-hour live session, and speed on an ordinary laptop. Watch memory use over time.
+
+### SHA-256 of the files at that commit
+
+These are the GitHub copies. Compared with the official Hugging Face files (https://huggingface.co/TelegramMessenger/TinyASR) on 2026-12-30: see P33 in `REQUIREMENTS.md` for the result. The approved list the app checks is `src/tinyasr/approved-files.json`.
+
+```
+7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20  models/en-es-it-pt.tzf.gz
+3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79  models/tinylid.bin.gz
+4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13  models/silero_vad.onnx.gz
+a129bb4e1eb5beabd3bdf544fc0491c7d3231d2f01aad5d1273eeb960dc4923f  web/tinyasr-mt-relaxed.wasm
+80207fee72bef4b7302531f47707c33529e33c2d49f2e6cb9b9f227e8c91676e  web/tinyasr-mt.wasm
+02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d  web/tinyasr-relaxed.wasm
+feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7  web/tinyasr.wasm
+```
+
+## Code conventions
+
+- Put every visible string in the translation files (Spanish, English, Portuguese). No hard-coded text in components.
+- Keep the app language and the caption language as separate settings.
+- Every control works from the keyboard, has a visible focus state and a label for screen readers.
+- Do not make screen readers announce every partial word.
+- Add a package only when it saves real work, and pin its exact version.
+- Test the integrity check, the no-internet path and the audio buffer limit automatically.
+- When a change touches audio or storage, check network requests and browser storage, and say what you checked.
+
+## Commands
+
+Node 18.18 or newer.
+
+- `npm install`: install the pinned packages.
+- `npm run fetch-tinyasr`: download the approved TinyASR files into `public/tinyasr/` (git-ignored) and check every fingerprint. Add `-- --from <dir>` to copy from a local checkout of the pinned commit instead.
+- `npm run dev`: dev server at http://localhost:5173 with the cross-origin isolation headers.
+- `npm test`: unit tests, plus end-to-end recognition on the real files when they are present and `espeak-ng` and `ffmpeg` are installed.
+- `npm run typecheck`, `npm run build`, `npm run preview`: production build in `dist/`, served with the production CSP at http://localhost:4173.
