@@ -26,6 +26,9 @@ Security Policy at http://localhost:4173.
 
 - The microphone feeds an AudioWorklet that resamples to 16 kHz and sends the audio straight to a Web Worker over a
   MessageChannel. Audio does not pass through the page.
+- A level gate in the worker (optional, set up with **Calibrate**) turns everything quieter than the closest speaker
+  into silence. It holds back at most 300 ms of audio, in a fixed buffer, so first syllables are not cut. The page
+  only receives loudness numbers from it.
 - The worker holds audio only in a queue capped at 30 seconds (normally under a second) until the recognizer takes
   it. Used and dropped audio is overwritten with zeros. Nothing is written to any storage.
 - The production build's Content Security Policy only allows connections to the app's own origin.

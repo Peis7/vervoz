@@ -8,15 +8,26 @@ export interface Mic {
   close(): void;
 }
 
-/**
- * raw: without the browser's echo cancellation, noise suppression and gain control (the model was trained on raw
- * audio). Some setups only deliver sound with them on; the caller retries with raw = false.
- */
-export async function openMic(raw: boolean, sink: MessagePort, onPeak: (peak: number) => void): Promise<Mic> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: raw ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : true,
+export interface MicOptions {
+  /**
+   * Without the browser's echo cancellation (the model was trained on raw audio). Some setups only deliver sound with
+   * it on; the caller retries with raw = false.
+   */
+  raw: boolean;
+  /** The browser's noise suppression, as a setting to compare. */
+  noiseSuppression: boolean;
+}
+
+/** Automatic gain control is always off: it raises distant voices and room noise, which defeats the level gate. */
+export function micConstraints({ raw, noiseSuppression }: MicOptions): MediaStreamConstraints {
+  return {
+    audio: { echoCancellation: !raw, noiseSuppression, autoGainControl: false },
     video: false,
-  });
+  };
+}
+
+export async function openMic(opts: MicOptions, sink: MessagePort, onPeak: (peak: number) => void): Promise<Mic> {
+  const stream = await navigator.mediaDevices.getUserMedia(micConstraints(opts));
   let ctx: AudioContext | null = null;
   try {
     ctx = new AudioContext();

@@ -1,7 +1,9 @@
 // Recognition worker: downloads and checks the TinyASR files, then turns audio from the worklet into caption events.
-// Audio arrives on a MessagePort straight from the AudioWorklet, so it never passes through the main thread. It is
-// held only in a bounded queue until the recognizer takes it, and never stored or sent anywhere.
+// Audio arrives on a MessagePort straight from the AudioWorklet, so it never passes through the main thread. It goes
+// through the level gate (which holds at most its fixed pre-roll), then waits in a bounded queue until the recognizer
+// takes it. It is never stored or sent anywhere; the page only gets levels (numbers) back.
 import { BoundedAudioQueue } from '../audio/bounded-queue';
+import { LevelGate } from '../audio/gate';
 import { TinyAsrEngine } from './engine';
 import { FileError, fetchApproved, type ApprovedName } from './integrity';
 import type { FromWorker, ToWorker } from './protocol';
@@ -16,6 +18,7 @@ const post = (m: FromWorker) => ctx.postMessage(m);
 let engine: TinyAsrEngine | null = null;
 let audioPort: MessagePort | null = null;
 const queue = new BoundedAudioQueue(MAX_QUEUED_SECONDS * SAMPLE_RATE);
+const gate = new LevelGate();
 let drainScheduled = false;
 let reportedDrop = 0;
 // Speed over a sliding window: processing seconds and audio seconds.
@@ -62,7 +65,10 @@ function onAudio(ev: MessageEvent<Float32Array>): void {
     chunk.fill(0);
     return;
   }
-  queue.push(chunk);
+  const gated = gate.process(chunk);
+  chunk.fill(0);
+  post({ type: 'level', frames: gated.frames, open: gated.open });
+  if (gated.pcm.length) queue.push(gated.pcm);
   if (queue.dropped > reportedDrop) {
     post({ type: 'dropped', seconds: (queue.dropped - reportedDrop) / SAMPLE_RATE });
     reportedDrop = queue.dropped;
@@ -97,6 +103,7 @@ function drain(): void {
 }
 
 function stop(): void {
+  gate.reset();
   queue.clear();
   reportedDrop = 0;
   busySec = audioSec = 0;
@@ -127,6 +134,7 @@ ctx.onmessage = async (ev: MessageEvent<ToWorker>) => {
           const last = engine.finish();
           if (last.length) post({ type: 'events', events: last });
         }
+        gate.reset();
         queue.clear();
         reportedDrop = 0;
         engine.startSession(m.lang);
@@ -134,6 +142,9 @@ ctx.onmessage = async (ev: MessageEvent<ToWorker>) => {
         break;
       case 'stop':
         stop();
+        break;
+      case 'gate':
+        gate.configure(m.settings);
         break;
     }
   } catch (err) {

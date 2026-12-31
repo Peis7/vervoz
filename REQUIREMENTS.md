@@ -34,6 +34,8 @@ Two people matter: the **audience**, who read the big screen, and the **operator
 | D19 | Chrome and Edge first; Firefox and Safari are tested later (was P3; confirmed 2026-12-30). |
 | D20 | The app uses the microphone only and never asks for the camera (was P18; confirmed 2026-12-30). |
 | D21 | Audio is kept only in a small buffer with a fixed limit, never the whole recording (the audio part of P30; confirmed 2026-12-30). |
+| D22 | A sound level meter, showing whether the level gate is open (the meter part of P14; requested by the owner 2026-12-31). |
+| D23 | Caption only the closest speaker: microphone with automatic gain control off, browser noise suppression as an on/off setting, and a level gate calibrated from a few seconds of room sound and a few seconds of the speaker, with a sensitivity slider. While closed it sends silence; it keeps about 300 ms before speech and holds about 400 ms after. Requested by the owner 2026-12-31 and built as an addition to step 1, ahead of the build order. These settings are not saved on the device: each room is calibrated again. |
 
 ## Proposed: technology and launch
 
@@ -59,7 +61,7 @@ Two people matter: the **audience**, who read the big screen, and the **operator
 
 ### Operator controls
 
-- **P14** Choose the microphone, see a sound level meter, and get a warning when the sound is weak.
+- **P14** Choose the microphone, see a sound level meter, and get a warning when the sound is weak. *(The meter is now D22. Choosing the microphone and the weak-sound warning are still proposed.)*
 - **P15** Start, pause, language and full screen all work from the keyboard.
 - **P16** If the microphone is unplugged, show a clear message and recover when it returns.
 - **P17** Keep the laptop screen on during an event.

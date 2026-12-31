@@ -1,3 +1,4 @@
+import type { GateSettings } from '../audio/gate';
 import type { AsrEvent } from './engine';
 import type { FileErrorKind } from './integrity';
 
@@ -10,6 +11,8 @@ export type ToWorker =
   /** The port the audio worklet sends 16 kHz chunks to. Replaces any earlier port. */
   | { type: 'audio-port'; port: MessagePort }
   | { type: 'start'; lang: CaptionLang }
+  /** Level gate settings; they stay in force across sessions. */
+  | { type: 'gate'; settings: Partial<GateSettings> }
   | { type: 'stop' };
 
 export type LoadStage = 'engine' | 'model';
@@ -26,4 +29,6 @@ export type FromWorker =
   /** The recognizer fell behind and audio was dropped so memory stays bounded. */
   | { type: 'dropped'; seconds: number }
   | { type: 'stopped' }
+  /** Per 40 ms chunk: the level of each 10 ms frame (dBFS, before the gate) and whether the gate is open. Numbers only. */
+  | { type: 'level'; frames: number[]; open: boolean }
   | { type: 'error'; kind: WorkerErrorKind; file?: string; detail: string };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { openMic, type Mic } from './audio/capture';
+import { GatePanel } from './gate/GatePanel';
 import { applyEvents, emptyCaptions, wordsToText, type CaptionState } from './captions/caption-state';
 import { APP_LANG_NAMES, APP_LANGS, useI18n, type AppLang, type MessageKey } from './i18n';
 import { CAPTION_LANGS, type CaptionLang, type FromWorker, type ToWorker } from './tinyasr/protocol';
@@ -17,7 +18,7 @@ interface Problem {
 const CHUNKS_PER_SECOND = 25;
 /** Below this peak (about -60 dBFS) a chunk counts as no sound at all. */
 const SILENT_PEAK = 0.001;
-/** A raw microphone that is silent for its first seconds is reopened with the browser's processing. */
+/** A raw microphone that is silent for its first seconds is reopened with the browser's echo cancellation. */
 const START_CHECK_SECONDS = 2;
 /** Continuous silence before warning that no sound arrives. */
 const NO_SOUND_SECONDS = 10;
@@ -52,6 +53,11 @@ export default function App() {
   const [noSound, setNoSound] = useState(false);
   const [droppedSec, setDroppedSec] = useState(0);
   const [stopped, setStopped] = useState(false);
+  const [noiseSuppression, setNoiseSuppression] = useState(false);
+  const nsRef = useRef(false);
+  nsRef.current = noiseSuppression;
+  /** Whether the open microphone is the raw one (no echo cancellation). */
+  const rawRef = useRef(true);
 
   const micRef = useRef<Mic | null>(null);
   const phaseRef = useRef<Phase>('loading');
@@ -116,7 +122,8 @@ export default function App() {
     let loudest = 0;
     let silentChunks = 0;
     let warned = false;
-    const mic = await openMic(raw, channel.port1, (peak) => {
+    rawRef.current = raw;
+    const mic = await openMic({ raw, noiseSuppression: nsRef.current }, channel.port1, (peak) => {
       chunks++;
       loudest = Math.max(loudest, peak);
       // Exact (near) zeros from the very start of a raw microphone: some setups only deliver sound with the browser's
@@ -187,6 +194,20 @@ export default function App() {
     setNoSound(false);
     setStopped(true);
     setPhase('ready');
+  };
+
+  const changeNoiseSuppression = async (on: boolean) => {
+    setNoiseSuppression(on);
+    nsRef.current = on;
+    if (phaseRef.current !== 'listening' || !micRef.current) return;
+    // The browser applies it when the microphone opens: reopen it, keeping the session running.
+    stopMic();
+    try {
+      await connectMic(rawRef.current);
+    } catch {
+      setProblem({ key: 'error.mic', fatal: false });
+      stop();
+    }
   };
 
   const changeCaptionLang = (l: CaptionLang) => {
@@ -262,6 +283,19 @@ export default function App() {
           </label>
         </div>
       </header>
+
+      <div className="operator">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={noiseSuppression}
+            disabled={busy}
+            onChange={(e) => void changeNoiseSuppression(e.target.checked)}
+          />
+          {t('mic.noiseSuppression')}
+        </label>
+        <GatePanel worker={getWorker()} listening={listening} />
+      </div>
 
       <div className="status-row">
         <p className="status" role="status">

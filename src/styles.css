@@ -9,6 +9,7 @@
   --accent-text: #000;
   --live: #ff5c5c;
   --warn: #ffd166;
+  --ok: #3ddc84;
   --focus: #ffd400;
   --caption-size: clamp(2rem, 6vw, 5.5rem);
   --caption-line: 1.25;
@@ -107,3 +108,22 @@ progress { width: 180px; height: 8px; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+/* Operator controls: noise suppression and the level gate */
+.operator { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.gate { display: grid; gap: 6px; flex: 1 1 420px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.gate-title { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.gate-row, .meter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.slider input { width: 180px; accent-color: var(--accent); }
+.meter { position: relative; flex: 1 1 160px; min-width: 120px; max-width: 360px; height: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.meter-fill { height: 100%; background: var(--muted); }
+.meter-fill.open { background: var(--ok); }
+.meter-mark { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; background: var(--warn); }
+.gate-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 11em; }
+.gate-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); }
+.gate-state.open .gate-dot { background: var(--ok); border-color: var(--ok); }
+.gate-state.closed .gate-dot { background: transparent; border-color: var(--muted); }
+.meter-text { color: var(--muted); font-variant-numeric: tabular-nums; }
+.gate-help { margin: 0; color: var(--muted); font-size: 0.9rem; }
