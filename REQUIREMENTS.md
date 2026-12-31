@@ -96,7 +96,7 @@ One session uses one language. Following a speaker who switches languages mid-ta
 - **P42** The terms say that captions can contain mistakes and should not be relied on for medical, legal or emergency information.
 - **P43** The privacy page says the hosting company can see ordinary connection details, such as the IP address and which language file was downloaded.
 - **P44** Legal pages are readable offline. A lawyer reviews every language version before a public launch.
-- **P45** The app shows "Speech recognition by TinyASR", linked to an About page. That page links to TinyASR and its Apache 2.0 license, credits Silero VAD (MIT) and the YODAS v3 training data (CC BY 3.0), and says Vervoz is independent and not made or endorsed by Telegram.
+- **P45** *(Partly built 2026-12-31: an About page with TinyASR, Silero VAD, CAM++ and ONNX Runtime Web credits and the Telegram statement; the YODAS v3 credit and license links are not added yet.)* The app shows "Speech recognition by TinyASR", linked to an About page. That page links to TinyASR and its Apache 2.0 license, credits Silero VAD (MIT) and the YODAS v3 training data (CC BY 3.0), and says Vervoz is independent and not made or endorsed by Telegram.
 
 ### Accessibility
 
@@ -121,12 +121,21 @@ The owner decided these on 2026-12-31. The numbers are starting points for testi
   - EN: "Good morning, I'm very happy to be here." / "My brother George brought fifteen boxes of fruit." / "Would you like some hot coffee before the journey?"
   - PT: "Bom dia, estou muito feliz por estar aqui." / "Meu irmão João trouxe quinze caixas de frutas." / "Você quer um café quente antes da viagem?"
 - **P27** *(proposed, not built)* The "Only enrolled voices" switch from `SPEAKER-PIPELINE.md`.
+- **P28** *(proposed: starting values chosen while building step 3, 2026-12-31; not approved)* Details that `SPEAKER-PIPELINE.md` leaves open:
+  - Enrollment asks for another try with fewer than 4 windows, windows matching their average below 0.60 on average (noise or mixed voices), median window level under -45 dBFS (too weak), or a voiceprint 0.75 or more similar to an enrolled voice (maybe the same person).
+  - A word takes the closest window within 1.5 s; with no window after 2.5 s it gets no name.
+  - For finding speech, a word lasts at least 0.3 s, because TinyASR's word end times come early.
+  - With voices added, each turn starts a new caption line, after a pause of 1 s or more or where the name changes. The name's place is reserved at the start of the line.
+  - "Queue passes 2 seconds" is measured as waiting work: queued windows times the measured time per window.
+  - With one voice enrolled there is no second best, so the margin is measured against 0.
+  - When an enrollment ends, captions restart with a fresh TinyASR session, so none of the enrollment's words reach the big screen. Phrases are shown only on the operator panel (owner's choice, 2026-12-31).
+  - Turning "Speaker names" off erases all voices; numbering continues until "End event".
 
 Speaker build order (decided 2026-12-31, ahead of step 2 like D23; stop after each):
 
 1. CAM++ in a worker, checked against a Python reference on the same recording: similarity above 0.99. *(Built 2026-12-31: lowest similarity 1.000000 on 135 comparisons; waiting for the owner's laptop test.)*
 2. The shared clock, tested with a pause and a language change. *(Built 2026-12-31: also tested with the microphone reopened mid-session, the level gate on, and sound dropped when recognition falls behind. Word times land within 0.3 s of the speech; waiting for the owner's test.)*
-3. Enrollment, matching and names on captions.
+3. Enrollment, matching and names on captions. *(Built 2026-12-31, with the Privacy and About pages; tested on synthetic voices only, see `SPEAKER-PIPELINE.md`. Waiting for the owner's test.)*
 4. Live test with real speakers and a TV, comparing 8 s and 15 s samples. Save only scores, never sound.
 
 ## Not in stage 1

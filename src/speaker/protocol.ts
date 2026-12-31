@@ -1,23 +1,24 @@
 import type { FileErrorKind } from '../tinyasr/integrity';
+import type { Span } from './matching';
+import type { CoreEvent } from './speaker-core';
 
 export type ToSpeaker =
-  | { type: 'init'; baseUrl: string }
+  /** `firstNumber`: the next speaker number of this event, so numbers are not reused if the worker restarts. */
+  | { type: 'init'; baseUrl: string; firstNumber: number }
   /** The port the audio worklet sends numbered chunks to (a copy of what the caption worker gets). */
   | { type: 'audio-port'; port: MessagePort }
+  /** Times of committed and open words, on the shared clock: where the speech is. */
+  | { type: 'words'; spans: Span[] }
+  | { type: 'enroll-start'; targetSeconds?: number }
+  | { type: 'enroll-cancel' }
+  | { type: 'delete-voice'; number: number }
+  /** The event ended: erase every voiceprint and restart the numbering. */
+  | { type: 'clear-voices' }
   /** Captions stopped: wipe the held sound. */
-  | { type: 'clear' }
-  /**
-   * Speed check: while on, the worker computes one voiceprint of generated noise (never microphone sound) every
-   * 0.75 s, the pace speaker names will need, and reports how long each takes.
-   */
-  | { type: 'bench'; on: boolean }
-  /** Shared clock check: the sound level of a phrase's span, and of the half second before it. Numbers only. */
-  | { type: 'check'; startSample: number; endSample: number };
+  | { type: 'stop' };
 
 export type FromSpeaker =
   | { type: 'progress'; loaded: number; total: number }
   | { type: 'ready' }
-  /** Average milliseconds per 1.5 s window over the last few windows. */
-  | { type: 'speed'; ms: number }
-  | { type: 'check'; startSample: number; endSample: number; db: number | null; beforeDb: number | null }
+  | CoreEvent
   | { type: 'error'; kind: FileErrorKind | 'engine'; file?: string; detail: string };

@@ -14,6 +14,11 @@ export interface Word {
    */
   startSample?: number;
   endSample?: number;
+  /**
+   * The speaker's name on a committed word, filled in once by the page (word-labels.ts): a speaker number,
+   * 'unknown', or null for no name. Undefined while it is not decided.
+   */
+  speaker?: number | 'unknown' | null;
 }
 
 export type AsrEvent =

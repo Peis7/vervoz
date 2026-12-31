@@ -163,6 +163,14 @@ Before calling it ready, agree on targets with the owner for: enrolled speech la
 - One 1.5 s window took about 76 ms with `onnxruntime-web` 1.31.1 on one thread, measured in Node on a server, not in a browser. At one window every 0.75 s, that is about 10% of one processor core. Measure it again on an ordinary laptop while TinyASR is running.
 - 2026-12-31, on the build machine (Intel i7-1165G7, Firefox 162, production build, TinyASR on 4 threads at the same time): 86 to 94 ms per window, including the features (about 3 ms), so 12 to 13% of one core. TinyASR used 50 to 65% of real time with and without it. Still to measure on an ordinary laptop, in Chrome or Edge.
 
+**Enrollment and matching** (2026-12-31, synthetic espeak voices only)
+
+- Node, real CAM++ (`tests/speaker-names.test.ts`): two voices enrolled with the three Spanish phrases (window consistency 0.86 and 0.86). In a five-turn conversation, all 18 windows of the enrolled voices got the right name (scores 0.77 to 0.86), and none got the wrong one. Enrolling the first voice again was refused as too close.
+- Firefox, production build, through the real interface: same result. All 11 windows of a three-turn conversation were named right (0.78 to 0.89, against 0.32 to 0.43 for the other voice). The big screen showed only "Adding a voice" during enrollment.
+- **Not shown yet:** a voice that is not enrolled being called Unknown. espeak's voices all come from one synthesizer, and an English espeak voice scored 0.59 to 0.81 against an enrolled Spanish one, so it was named. Real people may differ much more (the earlier check found at most 0.50 between different people), but this is the TV risk, and step 4 must measure it.
+- TinyASR's word `end` is often only 40 ms after `start`. Measured from it, ordinary gaps between words looked like pauses and cut speech into pieces too short to match. Each word now counts as at least 0.3 s for finding speech.
+- Matching took 80 to 89 ms per window in the browser, about 12% of one core.
+
 **The shared clock** (2026-12-31, `tests/shared-clock.test.ts`, real TinyASR in Node, synthetic speech)
 
 - The worklet numbers samples from 0 at the first microphone of the event. A reopened microphone (after a pause, or a change of noise suppression) starts 30 s past the last number the page saw, because the page learns the count slightly late. The gap is not sound; both workers skip it.

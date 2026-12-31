@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nextStartSample, openMic, type Mic } from './audio/capture';
 import { GatePanel } from './gate/GatePanel';
-import { SpeakerPanel, type Phrase } from './speaker/SpeakerPanel';
+import { InfoPage, type InfoKind } from './pages/InfoPage';
+import { SpeakerPanel, type MicSettings } from './speaker/SpeakerPanel';
+import type { WindowDecision } from './speaker/speaker-core';
+import { labelCommitted, provisional, type Decision, type WordLabel } from './speaker/word-labels';
+import { toTurns, type Turn, type TurnWord } from './captions/turns';
 import { applyEvents, emptyCaptions, wordsToText, type CaptionState } from './captions/caption-state';
 import { APP_LANG_NAMES, APP_LANGS, useI18n, type AppLang, type MessageKey } from './i18n';
 import { CAPTION_LANGS, type CaptionLang, type FromWorker, type ToWorker } from './tinyasr/protocol';
@@ -64,7 +68,20 @@ export default function App() {
   /** The next sample number the last microphone would have given (the shared clock never goes back). */
   const clockRef = useRef<number | null>(null);
   const speakerRef = useRef<Worker | null>(null);
-  const [lastPhrase, setLastPhrase] = useState<Phrase | null>(null);
+  const [speakerOn, setSpeakerOn] = useState(false);
+  const [voices, setVoices] = useState<number[]>([]);
+  /** While a voice is added, its words are kept off the big screen (they still mark the speech for the voice). */
+  const [enrolling, setEnrolling] = useState(false);
+  const enrollingRef = useRef(false);
+  /** After an enrollment, events are ignored until the fresh session has started. */
+  const dropEventsRef = useRef(false);
+  /** Window decisions from the speaker worker, by centre: numbers only. */
+  const decisionsRef = useRef<Decision[]>([]);
+  const [micRaw, setMicRaw] = useState(true);
+  const [page, setPage] = useState<InfoKind | null>(null);
+  const [nameAnnouncement, setNameAnnouncement] = useState('');
+  const lastNamedRef = useRef<WordLabel>(undefined);
+  const captionLangRef = useRef<CaptionLang>('es');
   const phaseRef = useRef<Phase>('loading');
   phaseRef.current = phase;
 
@@ -82,22 +99,29 @@ export default function App() {
           setPhase('ready');
           break;
         case 'started':
+          dropEventsRef.current = false;
           setPhase('listening');
           break;
-        case 'events':
-          for (const e of m.events) {
-            if (e.type !== 'commit' || !e.words.length) continue;
-            const first = e.words[0];
-            const last = e.words[e.words.length - 1];
-            if (first.startSample !== undefined)
-              setLastPhrase({ startSample: first.startSample, endSample: last.endSample ?? last.startSample ?? first.startSample });
+        case 'events': {
+          if (dropEventsRef.current) break;
+          // Where the speech is, for the speaker worker: times of committed and open words (not the uncertain tail).
+          const sw = speakerRef.current;
+          if (sw) {
+            const spans = m.events.flatMap((e) =>
+              (e.type === 'commit' ? e.words : e.type === 'partial' ? e.open : []).flatMap((w) =>
+                w.startSample !== undefined && w.endSample !== undefined ? [{ start: w.startSample, end: w.endSample }] : [],
+              ),
+            );
+            if (spans.length) sw.postMessage({ type: 'words', spans });
           }
+          if (enrollingRef.current) break;
           setCaptions((c) => {
-            const next = applyEvents(c, m.events);
+            const next = relabel(applyEvents(c, m.events));
             if (next.announce) setAnnouncement(next.announce);
             return next;
           });
           break;
+        }
         case 'speed':
           setRtf(m.rtf);
           break;
@@ -120,6 +144,58 @@ export default function App() {
     return () => w.removeEventListener('message', onMessage);
   }, []);
 
+  /** Fills in speaker names on committed words, once each; announces a change of speaker to screen readers. */
+  const relabel = (c: CaptionState): CaptionState => {
+    if (!speakerRef.current || decisionsRef.current.length === 0) return c;
+    const now = micRef.current?.nextSample ?? Infinity;
+    const out = labelCommitted(c.committed, decisionsRef.current, now);
+    if (!out) return c;
+    const newest = [...out].reverse().find((w) => w.speaker !== undefined && w.speaker !== null);
+    if (newest && newest.speaker !== lastNamedRef.current) {
+      lastNamedRef.current = newest.speaker;
+      setNameAnnouncement(labelText(newest.speaker));
+    }
+    return { ...c, committed: out };
+  };
+
+  const labelText = (l: WordLabel): string =>
+    l === undefined || l === null ? '' : l === 'unknown' ? t('speaker.unknown') : t('speaker.name', { n: l });
+
+  const onDecisions = useCallback((ds: WindowDecision[]) => {
+    const list = decisionsRef.current;
+    for (const d of ds) {
+      const center = (d.start + d.end) / 2;
+      let i = list.length;
+      while (i > 0 && list[i - 1].center > center) i--;
+      list.splice(i, 0, { center, label: d.label });
+    }
+    // Two minutes of decisions are plenty for the words on screen.
+    const newest = list.length ? list[list.length - 1].center : 0;
+    while (list.length && list[0].center < newest - 120 * 16000) list.shift();
+    setCaptions((c) => relabel(c));
+  }, []);
+
+  const onEnrolling = useCallback((on: boolean) => {
+    if (enrollingRef.current === on) return;
+    enrollingRef.current = on;
+    setEnrolling(on);
+    if (!on && phaseRef.current === 'listening') {
+      // Start a fresh session, so the last words of the enrollment never reach the big screen.
+      dropEventsRef.current = true;
+      send(getWorker(), { type: 'start', lang: captionLangRef.current });
+    }
+  }, []);
+
+  const onSpeakerVoices = useCallback((numbers: number[]) => setVoices(numbers), []);
+
+  // A word that gets no window decision in time settles with no name; check for that even when nothing arrives.
+  const namesActive = phase === 'listening' && speakerOn && voices.length > 0;
+  useEffect(() => {
+    if (!namesActive) return;
+    const id = setInterval(() => setCaptions((c) => relabel(c)), 500);
+    return () => clearInterval(id);
+  }, [namesActive]);
+
   const stopMic = () => {
     const mic = micRef.current;
     if (mic) clockRef.current = mic.nextSample;
@@ -138,6 +214,8 @@ export default function App() {
 
   const onSpeakerWorker = useCallback((w: Worker | null) => {
     speakerRef.current = w;
+    setSpeakerOn(w !== null);
+    if (!w) decisionsRef.current = [];
     const mic = micRef.current;
     if (!mic) return;
     if (w) attachSpeaker(mic);
@@ -154,6 +232,7 @@ export default function App() {
     let silentChunks = 0;
     let warned = false;
     rawRef.current = raw;
+    setMicRaw(raw);
     // The first microphone of the event counts from 0; a reopened one continues past the last number.
     const startSample = clockRef.current === null ? 0 : nextStartSample(clockRef.current);
     const mic = await openMic({ raw, noiseSuppression: nsRef.current }, startSample, { asr: channel.port1 }, (peak) => {
@@ -204,7 +283,6 @@ export default function App() {
     setStopped(false);
     setNoSound(false);
     setDroppedSec(0);
-    setLastPhrase(null);
     setPhase('starting');
     try {
       await connectMic(true);
@@ -247,6 +325,7 @@ export default function App() {
 
   const changeCaptionLang = (l: CaptionLang) => {
     setCaptionLang(l);
+    captionLangRef.current = l;
     // One session takes one language: a change starts a new session on the same microphone.
     if (phase === 'listening') send(getWorker(), { type: 'start', lang: l });
   };
@@ -274,6 +353,28 @@ export default function App() {
   const openText = wordsToText(captions.open, !committedText);
   const tailText = wordsToText(captions.tail, !committedText && !openText);
   const empty = !committedText && !openText && !tailText;
+  const micSettings: MicSettings = { raw: micRaw, noiseSuppression };
+
+  // With voices added, captions are shown as turns, each with a place for the speaker's name reserved from the start.
+  const namesOn = speakerOn && voices.length > 0;
+  const turns: Turn[] = namesOn
+    ? toTurns([
+        ...captions.committed.map((w): TurnWord => ({ word: w, part: 'committed', label: w.speaker })),
+        ...captions.open.map((w): TurnWord => ({ word: w, part: 'open', label: provisional(w, decisionsRef.current) })),
+        ...captions.tail.map((w): TurnWord => ({ word: w, part: 'tail', label: undefined })),
+      ]).slice(-12)
+    : [];
+
+  const turnText = (turn: Turn) => {
+    const parts: { part: TurnWord['part']; text: string }[] = [];
+    turn.words.forEach((tw, i) => {
+      const last = parts[parts.length - 1];
+      const text = (i === 0 || tw.word.join ? '' : ' ') + tw.word.text;
+      if (last && last.part === tw.part) last.text += text;
+      else parts.push({ part: tw.part, text });
+    });
+    return parts.map((p, i) => (p.part === 'tail' ? <span key={i} className="tail">{p.text}</span> : <span key={i}>{p.text}</span>));
+  };
 
   return (
     <div className="app">
@@ -330,7 +431,15 @@ export default function App() {
           {t('mic.noiseSuppression')}
         </label>
         <GatePanel worker={getWorker()} listening={listening} />
-        <SpeakerPanel listening={listening} lastPhrase={lastPhrase} onWorker={onSpeakerWorker} />
+        <SpeakerPanel
+          listening={listening}
+          captionLang={captionLang}
+          mic={micSettings}
+          onWorker={onSpeakerWorker}
+          onDecisions={onDecisions}
+          onEnrolling={onEnrolling}
+          onVoices={onSpeakerVoices}
+        />
       </div>
 
       <div className="status-row">
@@ -360,8 +469,20 @@ export default function App() {
       <main className="captions" aria-label={t('captions.label')}>
         <div className="caption-window">
         <p className="caption-text" lang={captionLang}>
-          {empty ? (
+          {enrolling ? (
+            <span className="placeholder">{t('captions.enrolling')}</span>
+          ) : empty ? (
             <span className="placeholder">{t('captions.placeholder')}</span>
+          ) : namesOn ? (
+            turns.map((turn) => (
+              <span className="turn" key={turn.words[0].word.startSample ?? turn.words[0].word.start}>
+                {/* Reserved from the start, so the name fills in without moving the text. */}
+                <span className={`who${turn.label === undefined ? ' pending' : ''}`}>
+                  {turn.label === undefined ? '…' : labelText(turn.label)}
+                </span>
+                {turnText(turn)}
+              </span>
+            ))
           ) : (
             <>
               {committedText}
@@ -381,6 +502,10 @@ export default function App() {
       <div className="sr-only" aria-live="polite" lang={captionLang}>
         {announcement}
       </div>
+      {/* A change of speaker is announced once, when it is known. */}
+      <div className="sr-only" aria-live="polite">
+        {nameAnnouncement}
+      </div>
 
       <footer className="footer">
         <span>{t('app.subtitle')}</span>
@@ -388,10 +513,19 @@ export default function App() {
           {threads > 0 && (threads > 1 ? t('diag.threads', { threads }) : t('diag.oneThread'))}
           {rtf !== null && ` · ${t('diag.speed', { percent: Math.round(rtf * 100) })}`}
         </span>
-        <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noreferrer">
-          {t('credit.tinyasr')}
-        </a>
+        <span className="footer-links">
+          <button type="button" className="link" onClick={() => setPage('about')}>
+            {t('credit.tinyasr')}
+          </button>
+          <button type="button" className="link" onClick={() => setPage('privacy')}>
+            {t('footer.privacy')}
+          </button>
+          <button type="button" className="link" onClick={() => setPage('about')}>
+            {t('footer.about')}
+          </button>
+        </span>
       </footer>
+      {page && <InfoPage kind={page} onClose={() => setPage(null)} />}
     </div>
   );
 }

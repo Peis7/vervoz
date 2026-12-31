@@ -5,8 +5,8 @@ laptop connected to the projector. Speech recognition happens on that laptop wit
 [TinyASR](https://github.com/dkaraush/tinyasr) (WebAssembly), and no audio ever leaves it.
 
 Stage 1, step 1: live captions from the microphone in Spanish, English or Portuguese, chosen by hand. Speaker names
-are being added (see `SPEAKER-PIPELINE.md`): so far, the voice model loads and is checked, its speed is measured, and
-the words and the voice worker share one clock.
+can be shown: turn on **Speaker names**, start captions, and use **Add a voice** for each speaker who agrees (see
+`SPEAKER-PIPELINE.md`).
 
 ## Run it
 
@@ -39,8 +39,12 @@ Security Policy at http://localhost:4173.
   is no way to skip the check.
 - The voice model for speaker names runs in its own worker and is downloaded only when **Speaker names** is turned
   on. Only then does that worker get a copy of the sound, straight from the AudioWorklet. It holds at most the last 30
-  seconds in a fixed buffer, wiped when captions stop and gone when the switch is turned off. It makes no voiceprint
-  from it yet: its speed check uses generated noise, and its clock check returns only a loudness number.
+  seconds in a fixed buffer, wiped when captions stop and gone when the switch is turned off.
+- A voiceprint (192 numbers) is made only for a speaker who agrees to add their voice. It stays in that worker's
+  memory, is never saved, sent or logged, and is erased by **End event**, by deleting the voice, by turning the switch
+  off, or by closing the page. Other voices are compared once per 1.5 s window and nothing is kept. The page only
+  receives speaker numbers and scores.
+- The Privacy page in the app explains this in Spanish, English and Portuguese.
 
 ## What a host must do
 
