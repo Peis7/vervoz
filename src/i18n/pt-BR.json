@@ -50,5 +50,11 @@
   "gate.calSpeech": "Passo 2 de 2: continue falando… {seconds} s",
   "gate.calDone": "Sala {room} dB, voz {speech} dB. Portão em {threshold} dB.",
   "gate.calWeak": "A voz não é claramente mais alta que a sala, então o portão não consegue separá-las bem. Aproxime o microfone de quem fala, ou abaixe a TV ou outros sons.",
-  "gate.calWaiting": "Passo 2 de 2: quem fala começa a falar normalmente ao microfone…"
+  "gate.calWaiting": "Passo 2 de 2: quem fala começa a falar normalmente ao microfone…",
+  "speaker.title": "Nomes de quem fala",
+  "speaker.enable": "Nomes de quem fala (teste: só o modelo de voz)",
+  "speaker.loading": "Baixando o modelo de voz… {loaded} de {total} MB",
+  "speaker.ready": "Modelo de voz pronto e verificado. Inicie as legendas para medir a velocidade. Os nomes nas legendas vêm em uma etapa posterior.",
+  "speaker.speed": "Modelo de voz: {ms} ms por janela de voz ({percent}% de um núcleo do processador)",
+  "speaker.captionsContinue": "As legendas continuam sem nomes."
 }

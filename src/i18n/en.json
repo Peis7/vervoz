@@ -50,5 +50,11 @@
   "gate.calSpeech": "Step 2 of 2: keep talking… {seconds} s",
   "gate.calDone": "Room {room} dB, speaker {speech} dB. Gate set at {threshold} dB.",
   "gate.calWeak": "The speaker is not clearly louder than the room, so the gate cannot separate them well. Move the microphone closer to the speaker, or turn down the TV or other sound.",
-  "gate.calWaiting": "Step 2 of 2: speaker, please start talking normally into the microphone…"
+  "gate.calWaiting": "Step 2 of 2: speaker, please start talking normally into the microphone…",
+  "speaker.title": "Speaker names",
+  "speaker.enable": "Speaker names (test: voice model only)",
+  "speaker.loading": "Downloading the voice model… {loaded} of {total} MB",
+  "speaker.ready": "Voice model ready and checked. Start captions to measure its speed. Names on captions come in a later step.",
+  "speaker.speed": "Voice model: {ms} ms per voice window ({percent}% of one processor core)",
+  "speaker.captionsContinue": "Captions continue without speaker names."
 }

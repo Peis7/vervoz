@@ -4,7 +4,8 @@ Large live captions for in-person events, so deaf people can follow what is said
 laptop connected to the projector. Speech recognition happens on that laptop with
 [TinyASR](https://github.com/dkaraush/tinyasr) (WebAssembly), and no audio ever leaves it.
 
-Stage 1, step 1: live captions from the microphone in Spanish, English or Portuguese, chosen by hand.
+Stage 1, step 1: live captions from the microphone in Spanish, English or Portuguese, chosen by hand. Speaker names
+are being added (see `SPEAKER-PIPELINE.md`): so far, the voice model loads and is checked, and its speed is measured.
 
 ## Run it
 
@@ -12,8 +13,8 @@ Needs Node 18.18 or newer.
 
 ```sh
 npm install
-npm run fetch-tinyasr   # downloads ~37 MB of approved TinyASR files and checks each fingerprint
-npm run dev             # http://localhost:5173
+npm run fetch-models   # downloads ~37 MB of TinyASR files and ~28 MB for speaker names, and checks each fingerprint
+npm run dev            # http://localhost:5173
 ```
 
 Open the page, wait for "Ready", choose the caption language, and press **Start captions**. The browser asks for
@@ -33,7 +34,10 @@ Security Policy at http://localhost:4173.
   it. Used and dropped audio is overwritten with zeros. Nothing is written to any storage.
 - The production build's Content Security Policy only allows connections to the app's own origin.
 - Every TinyASR file is checked against the SHA-256 fingerprints in `src/tinyasr/approved-files.json`, and refused if
-  it does not match. There is no way to skip the check.
+  it does not match. The same applies to the voice model and its runtime (`src/speaker/approved-files.json`). There
+  is no way to skip the check.
+- The voice model for speaker names runs in its own worker and is downloaded only when **Speaker names** is turned
+  on. In this step it receives no microphone sound: its speed check uses generated noise.
 
 ## What a host must do
 
@@ -42,11 +46,13 @@ Hosting is not chosen yet. Whatever serves `dist/` must:
 1. Send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every
    response, as real headers. Without them recognition falls back to one thread, which is much slower.
 2. Send the Content-Security-Policy from `vite.config.ts` as a header too (the build also puts it in a meta tag).
-3. Serve the files in `tinyasr/` byte for byte: **no `Content-Encoding: gzip` on the `.gz` files**. Otherwise the
+3. Serve the files in `tinyasr/` and `speaker/` byte for byte: **no `Content-Encoding: gzip` on the `.gz` files**. Otherwise the
    browser unpacks them before the fingerprint check, and the app refuses them. The Vite dev server has this
    problem, which is why `vite.config.ts` serves those files itself.
 
 ## Credits
 
-Speech recognition by [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0). Vervoz is an independent project
+Speech recognition by [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0). Speaker voiceprints by CAM++ from
+[3D-Speaker](https://github.com/modelscope/3D-Speaker) (Apache 2.0), run with
+[ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). Vervoz is an independent project
 and is not made or endorsed by Telegram.

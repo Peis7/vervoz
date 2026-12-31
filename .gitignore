@@ -1,6 +1,8 @@
 node_modules/
 dist/
-# TinyASR files are downloaded and checked by `npm run fetch-tinyasr`, never committed
+# Model files are downloaded and checked by `npm run fetch-models`, never committed
 public/tinyasr/
+public/speaker/
 *.log
 .DS_Store
+.venv-ref/

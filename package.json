@@ -7,7 +7,7 @@
     "node": ">=18.18"
   },
   "scripts": {
-    "fetch-tinyasr": "node scripts/fetch-tinyasr.mjs",
+    "fetch-models": "node scripts/fetch-models.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "onnxruntime-web": "1.31.1",
     "react": "19.1.10",
     "react-dom": "19.1.10"
   },

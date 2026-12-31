@@ -10,6 +10,7 @@ import {
   type ApprovedEntry,
   type ApprovedName,
 } from '../src/tinyasr/integrity';
+import speakerApproved from '../src/speaker/approved-files.json';
 
 const NAME = 'test-model.tzf.gz' as ApprovedName;
 const plain = new TextEncoder().encode('pretend this is a speech model');
@@ -76,7 +77,7 @@ describe('fetchApproved', () => {
   });
 });
 
-// The real TinyASR files, when `npm run fetch-tinyasr` has put them in public/tinyasr/.
+// The real TinyASR files, when `npm run fetch-models` has put them in public/tinyasr/.
 const dir = new URL('../public/tinyasr/', import.meta.url);
 const haveFiles = Object.keys(APPROVED_FILES).every((n) => existsSync(new URL(n, dir)));
 
@@ -89,5 +90,29 @@ describe.skipIf(!haveFiles)('the downloaded TinyASR files', () => {
     const bytes = new Uint8Array(readFileSync(new URL('tinyasr.wasm', dir)));
     bytes[1000] ^= 0x80;
     expect(await kindOf(assertApproved('tinyasr.wasm', bytes))).toBe('integrity');
+  });
+});
+
+// The CAM++ model and the onnxruntime-web .wasm for speaker names, in public/speaker/.
+const speakerDir = new URL('../public/speaker/', import.meta.url);
+const SPEAKER_FILES = speakerApproved.files as Record<string, ApprovedEntry>;
+const haveSpeakerFiles = Object.keys(SPEAKER_FILES).every((n) => existsSync(new URL(n, speakerDir)));
+
+describe.skipIf(!haveSpeakerFiles)('the downloaded speaker files', () => {
+  it.each(Object.keys(SPEAKER_FILES))('%s matches its approved fingerprint', async (name) => {
+    await assertApproved(name, new Uint8Array(readFileSync(new URL(name, speakerDir))), SPEAKER_FILES);
+  });
+
+  it('the voice model with one changed byte is refused', async () => {
+    const name = '3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx';
+    const bytes = new Uint8Array(readFileSync(new URL(name, speakerDir)));
+    bytes[bytes.length >> 1] ^= 0x01;
+    expect(await kindOf(assertApproved(name, bytes, SPEAKER_FILES))).toBe('integrity');
+  });
+
+  it('a speaker file is not accepted under the TinyASR list, or the other way round', async () => {
+    const bytes = new Uint8Array(readFileSync(new URL('ort-wasm-simd-threaded.wasm', speakerDir)));
+    expect(await kindOf(assertApproved('ort-wasm-simd-threaded.wasm', bytes))).toBe('unapproved');
+    expect(await kindOf(assertApproved('tinyasr.wasm', bytes, SPEAKER_FILES))).toBe('unapproved');
   });
 });

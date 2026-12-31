@@ -59,7 +59,7 @@ export type Progress = (loaded: number, total: number) => void;
  */
 export async function fetchApproved(
   baseUrl: string,
-  name: ApprovedName,
+  name: string,
   onProgress?: Progress,
   fetchImpl: typeof fetch = fetch,
   table: Record<string, ApprovedEntry | undefined> = APPROVED_FILES,

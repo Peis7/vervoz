@@ -1,0 +1,29 @@
+{
+  "source": {
+    "model": {
+      "name": "CAM++ campplus_sv_zh_en_16k-common_advanced (3D-Speaker)",
+      "license": "Apache-2.0",
+      "original": "https://www.modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced",
+      "onnx": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models",
+      "note": "Same hash on the sherpa-onnx release and https://huggingface.co/csukuangfj/speaker-embedding-models. Before launch, convert the original ourselves or compare its output with this file."
+    },
+    "runtime": {
+      "package": "onnxruntime-web",
+      "version": "1.31.1",
+      "license": "MIT",
+      "npmIntegrity": "sha512-5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7VsPdSQeS7NmuZPXrQ73k82URw=="
+    }
+  },
+  "files": {
+    "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx": {
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+      "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
+      "bytes": 28281165
+    },
+    "ort-wasm-simd-threaded.wasm": {
+      "npm": "onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+      "bytes": 14848852
+    }
+  }
+}

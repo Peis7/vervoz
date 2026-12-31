@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import approved from './src/tinyasr/approved-files.json';
+import speakerApproved from './src/speaker/approved-files.json';
 
 // Cross-origin isolation lets TinyASR use threads (SharedArrayBuffer). These are real headers here; the production
 // host must send the same ones (see README). Without them the app falls back to one thread.
@@ -38,22 +39,24 @@ const cspMeta = (): Plugin => ({
   ],
 });
 
-// The TinyASR files must reach the browser byte for byte, because their fingerprints are of the exact bytes. Vite's
+// The model files (TinyASR, and CAM++ for speaker names) must reach the browser byte for byte, because their fingerprints are of the exact bytes. Vite's
 // static server sends .gz files with `Content-Encoding: gzip`, which makes the browser unpack them first (and the
 // check then refuses them). This serves only the approved files, as plain binary data. The production host must do
 // the same (see README).
-const tinyasrFiles = (): Plugin => {
+const MODEL_DIRS: Record<string, object> = { tinyasr: approved.files, speaker: speakerApproved.files };
+
+const modelFiles = (): Plugin => {
   const handler =
     (dir: string) =>
     (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-      const m = /^\/tinyasr\/([^/?#]+)(?:[?#].*)?$/.exec(req.url ?? '');
+      const m = /^\/(tinyasr|speaker)\/([^/?#]+)(?:[?#].*)?$/.exec(req.url ?? '');
       if (!m) return next();
-      const name = decodeURIComponent(m[1]);
-      if (!Object.hasOwn(approved.files, name)) {
+      const name = decodeURIComponent(m[2]);
+      if (!Object.hasOwn(MODEL_DIRS[m[1]], name)) {
         res.statusCode = 404;
         return res.end();
       }
-      const path = fileURLToPath(new URL(`${dir}/tinyasr/${name}`, import.meta.url));
+      const path = fileURLToPath(new URL(`${dir}/${m[1]}/${name}`, import.meta.url));
       let size: number;
       try {
         size = statSync(path).size;
@@ -69,17 +72,35 @@ const tinyasrFiles = (): Plugin => {
       createReadStream(path).pipe(res);
     };
   return {
-    name: 'vervoz-tinyasr-files',
+    name: 'vervoz-model-files',
     configureServer: (server) => void server.middlewares.use(handler('./public')),
     configurePreviewServer: (server) => void server.middlewares.use(handler('./dist')),
   };
 };
 
+// onnxruntime-web points to its .wasm with `new URL('ort-wasm-simd-threaded.wasm', import.meta.url)`, so Vite would
+// copy a second, unchecked 15 MB .wasm into dist/assets. The app never loads it: the speaker worker downloads the
+// approved copy from /speaker/, checks its fingerprint and passes the bytes in (env.wasm.wasmBinary). Point those
+// references nowhere so the copy is not emitted, and fail the build if the package changes shape.
+const ORT_WASM_URL = 'new URL("ort-wasm-simd-threaded.wasm",import.meta.url).href';
+const ortNoWasmCopy = (): Plugin => ({
+  name: 'vervoz-ort-no-wasm-copy',
+  apply: 'build',
+  transform(code, id) {
+    if (!/onnxruntime-web[\\/]dist[\\/]ort\.wasm\.bundle\.min\.mjs$/.test(id)) return null;
+    const count = code.split(ORT_WASM_URL).length - 1;
+    if (count !== 2) this.error(`expected 2 references to the onnxruntime-web .wasm, found ${count}; review this plugin`);
+    return { code: code.replaceAll(ORT_WASM_URL, '"about:invalid#vervoz-passes-checked-bytes"'), map: null };
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), cspMeta(), tinyasrFiles()],
+  plugins: [react(), cspMeta(), modelFiles()],
   server: { headers: isolation },
   preview: { headers: { ...isolation, 'Content-Security-Policy': CSP } },
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [ortNoWasmCopy()] },
+  // Optimize it up front, so the dev server does not reload the page the first time the speaker worker imports it.
+  optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   // Never inline assets as data: URLs: the CSP only allows scripts (the audio worklet) from the app's own origin.
   build: { target: 'es2022', assetsInlineLimit: 0 },
   test: {

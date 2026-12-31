@@ -54,6 +54,14 @@ a129bb4e1eb5beabd3bdf544fc0491c7d3231d2f01aad5d1273eeb960dc4923f  web/tinyasr-mt
 feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7  web/tinyasr.wasm
 ```
 
+## Speaker names (CAM++) facts and traps
+
+See `SPEAKER-PIPELINE.md`. The approved list is `src/speaker/approved-files.json`.
+
+- **Vite copies onnxruntime-web's `.wasm` into `dist/assets`** because the package refers to it with `new URL(..., import.meta.url)`. That copy would be unchecked. The speaker worker downloads the approved copy from `/speaker/`, checks it, and passes the bytes in (`env.wasm.wasmBinary`). A plugin in `vite.config.ts` removes the reference. Worker bundles use `worker.plugins`, not the top-level `plugins`.
+- **Feature mistakes fail silently.** Samples must be floats in -1 to 1, and the mean of each mel bin must be subtracted over the window. Getting either wrong still produces voiceprints, but only 0.83 to 0.88 similar to the right ones. The features follow the 3D-Speaker original (torchaudio/kaldi defaults: whole frames only, mel bins up to 8 kHz, no dither). Run the Python reference test after any change to `src/speaker/fbank.ts`.
+- **TinyASR's audio queue drops the oldest sound when recognition falls behind** (`MAX_QUEUED_SECONDS`). Any shared clock must count those dropped samples, or word times drift from the voice windows.
+
 ## Code conventions
 
 - Put every visible string in the translation files (Spanish, English, Portuguese). No hard-coded text in components.
@@ -69,7 +77,8 @@ feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7  web/tinyasr.wa
 Node 18.18 or newer.
 
 - `npm install`: install the pinned packages.
-- `npm run fetch-tinyasr`: download the approved TinyASR files into `public/tinyasr/` (git-ignored) and check every fingerprint. Add `-- --from <dir>` to copy from a local checkout of the pinned commit instead.
+- `npm run fetch-models`: put the approved model files in place and check every fingerprint: TinyASR into `public/tinyasr/`, and CAM++ plus the onnxruntime-web `.wasm` into `public/speaker/` (both git-ignored). Add `-- --from <dir>` to copy TinyASR from a local checkout of the pinned commit instead.
 - `npm run dev`: dev server at http://localhost:5173 with the cross-origin isolation headers.
 - `npm test`: unit tests, plus end-to-end recognition on the real files when they are present and `espeak-ng` and `ffmpeg` are installed.
+- CAM++ check against the Python reference (part of `npm test`, skipped without the Python tools): `python3 -m venv .venv-ref && .venv-ref/bin/pip install -r scripts/requirements-reference.txt`, then `VERVOZ_PYTHON=.venv-ref/bin/python npm test`.
 - `npm run typecheck`, `npm run build`, `npm run preview`: production build in `dist/`, served with the production CSP at http://localhost:4173.

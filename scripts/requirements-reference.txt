@@ -1,0 +1,4 @@
+# Python reference for tests/campplus-reference.test.ts (not used by the app).
+kaldi-native-fbank==1.24.0
+onnxruntime==1.32.0
+numpy==2.6.0

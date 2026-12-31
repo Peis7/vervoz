@@ -27,7 +27,7 @@ Two people matter: the **audience**, who read the big screen, and the **operator
 | D12 | The app has terms of use and a privacy page, in more than one language. They explain that no audio leaves the device. |
 | D13 | The app launches in Spanish, English and Portuguese. |
 | D14 | TinyASR is credited in the app. |
-| D15 | Voice identification and model fine-tuning are not in stage 1. |
+| D15 | Speaker identification with CAM++ is in stage 1; model fine-tuning is not (changed by the owner 2026-12-31; it used to keep voice identification out of stage 1). See "Speaker names" below and `SPEAKER-PIPELINE.md`. |
 | D16 | TypeScript, built with Vite (was P1; confirmed 2026-12-30). |
 | D17 | Brazilian Portuguese first, for the app's own text (was P7; confirmed 2026-12-30). |
 | D18 | The build order below (confirmed 2026-12-30). |
@@ -102,9 +102,36 @@ One session uses one language. Following a speaker who switches languages mid-ta
 
 - **P50** Meets [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/), including contrast and keyboard use.
 
+## Speaker names (how D15 works)
+
+The owner decided these on 2026-12-31. The numbers are starting points for testing, not measured values for real rooms. Details are in `SPEAKER-PIPELINE.md`.
+
+| ID | Requirement |
+| --- | --- |
+| D24 | Model `campplus_sv_zh_en_16k-common_advanced` (CAM++, 3D-Speaker, Apache 2.0), run with `onnxruntime-web/wasm` on one thread in its own worker. The runtime `.wasm` and the model are served from our own site and checked against their SHA-256 before loading. |
+| D25 | One microphone stream and one AudioWorklet. Every sample is numbered, and both workers get the same numbered sound. TinyASR times are converted to that shared clock using the first sample of each session. |
+| D26 | Speech is found from TinyASR word times (gaps under 0.5 s). It is cut into 1.5 s windows every 0.75 s; a stretch under 1 s gets no match. The speaker worker keeps at most the last 30 s of sound, and drops the oldest windows when its queue passes 2 s. |
+| D27 | A name is given only when the best cosine similarity is at least 0.55 and beats the second best by 0.10; otherwise "Unknown". The speaker changes only after two windows in a row agree. |
+| D28 | Captions never wait for a name. If CAM++ fails, fails its check or falls behind, captions continue without names. |
+| D29 | Up to about 6 voices per event. Voiceprints stay only in memory, are never saved, sent, exported or logged, and are erased when the event ends. The sound used for enrollment is discarded. |
+| D30 | No typed names: "Speaker 1", "Speaker 2" and so on ("Hablante 1", "Falante 1"), following the app language. Numbers are not reused during an event. Voices not enrolled stay "Unknown". |
+
+- **P26** *(now Decided, 2026-12-31)* Enrollment: ask for the speaker's agreement first, then show three short phrases one at a time in the language they will speak (free talking is also allowed), and collect about **8 s** of real speech. If it is short or noisy, ask them to repeat a phrase or keep talking.
+  - ES: "Buenos días, me alegra mucho estar aquí." / "Mi hermano Jorge trajo quince cajas de fruta." / "¿Quieres un café caliente antes del viaje?"
+  - EN: "Good morning, I'm very happy to be here." / "My brother George brought fifteen boxes of fruit." / "Would you like some hot coffee before the journey?"
+  - PT: "Bom dia, estou muito feliz por estar aqui." / "Meu irmão João trouxe quinze caixas de frutas." / "Você quer um café quente antes da viagem?"
+- **P27** *(proposed, not built)* The "Only enrolled voices" switch from `SPEAKER-PIPELINE.md`.
+
+Speaker build order (decided 2026-12-31, ahead of step 2 like D23; stop after each):
+
+1. CAM++ in a worker, checked against a Python reference on the same recording: similarity above 0.99. *(Built 2026-12-31: lowest similarity 1.000000 on 135 comparisons; waiting for the owner's laptop test.)*
+2. The shared clock, tested with a pause and a language change.
+3. Enrollment, matching and names on captions.
+4. Live test with real speakers and a TV, comparing 8 s and 15 s samples. Save only scores, never sound.
+
 ## Not in stage 1
 
-Voice identification and fine-tuning (decided). Also proposed as out of scope: translation, event word lists, a separate operator screen, live corrections, captions over slides, captions on phones, saved transcripts, captions for online videos, and mid-talk language switching.
+Fine-tuning (decided). Also proposed as out of scope: translation, event word lists, a separate operator screen, live corrections, captions over slides, captions on phones, saved transcripts, captions for online videos, and mid-talk language switching.
 
 ## Build order (decided, D18)
 

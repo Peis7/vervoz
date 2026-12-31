@@ -50,5 +50,11 @@
   "gate.calSpeech": "Paso 2 de 2: sigue hablando… {seconds} s",
   "gate.calDone": "Sala {room} dB, voz {speech} dB. Compuerta en {threshold} dB.",
   "gate.calWeak": "La voz no es claramente más fuerte que la sala, así que la compuerta no puede separarlas bien. Acerca el micrófono a la persona que habla, o baja la TV u otros sonidos.",
-  "gate.calWaiting": "Paso 2 de 2: la persona que habla empieza a hablar con normalidad al micrófono…"
+  "gate.calWaiting": "Paso 2 de 2: la persona que habla empieza a hablar con normalidad al micrófono…",
+  "speaker.title": "Nombres de quien habla",
+  "speaker.enable": "Nombres de quien habla (prueba: solo el modelo de voz)",
+  "speaker.loading": "Descargando el modelo de voz… {loaded} de {total} MB",
+  "speaker.ready": "Modelo de voz listo y verificado. Inicie los subtítulos para medir su velocidad. Los nombres en los subtítulos llegan en un paso posterior.",
+  "speaker.speed": "Modelo de voz: {ms} ms por ventana de voz ({percent}% de un núcleo del procesador)",
+  "speaker.captionsContinue": "Los subtítulos continúan sin nombres."
 }

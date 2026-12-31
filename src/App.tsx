@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { openMic, type Mic } from './audio/capture';
 import { GatePanel } from './gate/GatePanel';
+import { SpeakerPanel } from './speaker/SpeakerPanel';
 import { applyEvents, emptyCaptions, wordsToText, type CaptionState } from './captions/caption-state';
 import { APP_LANG_NAMES, APP_LANGS, useI18n, type AppLang, type MessageKey } from './i18n';
 import { CAPTION_LANGS, type CaptionLang, type FromWorker, type ToWorker } from './tinyasr/protocol';
@@ -295,6 +296,7 @@ export default function App() {
           {t('mic.noiseSuppression')}
         </label>
         <GatePanel worker={getWorker()} listening={listening} />
+        <SpeakerPanel listening={listening} />
       </div>
 
       <div className="status-row">
