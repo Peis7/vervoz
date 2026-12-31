@@ -31,6 +31,9 @@ Two people matter: the **audience**, who read the big screen, and the **operator
 | D16 | TypeScript, built with Vite (was P1; confirmed 2026-12-30). |
 | D17 | Brazilian Portuguese first, for the app's own text (was P7; confirmed 2026-12-30). |
 | D18 | The build order below (confirmed 2026-12-30). |
+| D19 | Chrome and Edge first; Firefox and Safari are tested later (was P3; confirmed 2026-12-30). |
+| D20 | The app uses the microphone only and never asks for the camera (was P18; confirmed 2026-12-30). |
+| D21 | Audio is kept only in a small buffer with a fixed limit, never the whole recording (the audio part of P30; confirmed 2026-12-30). |
 
 ## Proposed: technology and launch
 
@@ -38,7 +41,7 @@ Two people matter: the **audience**, who read the big screen, and the **operator
 | --- | --- | --- |
 | ~~P1~~ | Now D16 | |
 | P2 | Installable from the browser (PWA) | Opens like a normal program |
-| P3 | Chrome and Edge first | Firefox and Safari are tested later. Asked 2026-12-30, not confirmed. Step 1 was tested in Firefox 162, the only browser on the build machine |
+| ~~P3~~ | Now D19 | Step 1 was tested only in Firefox 162, the only browser on the build machine; it still needs a Chrome or Edge test |
 | P4 | Cloudflare Pages for the site and Cloudflare R2 for the models | Pages allows [25 MiB per file](https://developers.cloudflare.com/pages/platform/limits/), and most models are larger. Public R2 use [needs our own domain](https://developers.cloudflare.com/r2/buckets/public-buckets/) |
 | P5 | The domain vervoz.org | Availability not checked, and no trademark search done |
 | P6 | Apache 2.0 license | Same as TinyASR |
@@ -60,7 +63,7 @@ Two people matter: the **audience**, who read the big screen, and the **operator
 - **P15** Start, pause, language and full screen all work from the keyboard.
 - **P16** If the microphone is unplugged, show a clear message and recover when it returns.
 - **P17** Keep the laptop screen on during an event.
-- **P18** Use the microphone only. Never ask for the camera. *(Asked 2026-12-30, not confirmed. The code requests audio only.)*
+- ~~**P18**~~ Now D20.
 
 ### Language detection and downloads (how D7 works)
 
@@ -75,8 +78,8 @@ One session uses one language. Following a speaker who switches languages mid-ta
 
 ### Privacy and security (how D9 to D11 work)
 
-- **P30** Audio stays in memory for seconds only. Caption text is cleared when the event ends.
-  *Under discussion (2026-12-30).* The owner suggested keeping audio in memory until the page is reloaded, and maybe letting the user revisit it. That conflicts with CLAUDE.md (a fixed-limit buffer, never the whole recording; no recording feature) and with memory use: one hour of 16 kHz float audio is about 230 MB, on top of about 120 MiB for the model. Until this is settled, the app keeps no audio history: audio waits for the recognizer in a queue capped at 30 seconds and is wiped once used.
+- **P30** Caption text is cleared when the event ends.
+  *The audio part is now D21 (2026-12-30): a small buffer, not audio kept until reload. Today audio waits for the recognizer in a queue capped at 30 seconds (normally under one second) and is zero-filled once used. This caption-text part is still proposed.*
 - **P31** Only the app, the models and the display settings are saved on the device.
 - **P32** No analytics or tracking. A Content Security Policy blocks connections to anything except the app's own site and the model storage.
 - **P33** Host our own copy of one reviewed TinyASR version, taken from the [official Telegram page](https://huggingface.co/TelegramMessenger/TinyASR) and compared with the code repository.
