@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { openMic, type Mic } from './audio/capture';
+import { nextStartSample, openMic, type Mic } from './audio/capture';
 import { GatePanel } from './gate/GatePanel';
-import { SpeakerPanel } from './speaker/SpeakerPanel';
+import { SpeakerPanel, type Phrase } from './speaker/SpeakerPanel';
 import { applyEvents, emptyCaptions, wordsToText, type CaptionState } from './captions/caption-state';
 import { APP_LANG_NAMES, APP_LANGS, useI18n, type AppLang, type MessageKey } from './i18n';
 import { CAPTION_LANGS, type CaptionLang, type FromWorker, type ToWorker } from './tinyasr/protocol';
@@ -61,6 +61,10 @@ export default function App() {
   const rawRef = useRef(true);
 
   const micRef = useRef<Mic | null>(null);
+  /** The next sample number the last microphone would have given (the shared clock never goes back). */
+  const clockRef = useRef<number | null>(null);
+  const speakerRef = useRef<Worker | null>(null);
+  const [lastPhrase, setLastPhrase] = useState<Phrase | null>(null);
   const phaseRef = useRef<Phase>('loading');
   phaseRef.current = phase;
 
@@ -81,6 +85,13 @@ export default function App() {
           setPhase('listening');
           break;
         case 'events':
+          for (const e of m.events) {
+            if (e.type !== 'commit' || !e.words.length) continue;
+            const first = e.words[0];
+            const last = e.words[e.words.length - 1];
+            if (first.startSample !== undefined)
+              setLastPhrase({ startSample: first.startSample, endSample: last.endSample ?? last.startSample ?? first.startSample });
+          }
           setCaptions((c) => {
             const next = applyEvents(c, m.events);
             if (next.announce) setAnnouncement(next.announce);
@@ -110,9 +121,28 @@ export default function App() {
   }, []);
 
   const stopMic = () => {
-    micRef.current?.close();
+    const mic = micRef.current;
+    if (mic) clockRef.current = mic.nextSample;
+    mic?.close();
     micRef.current = null;
   };
+
+  /** Sends a copy of the microphone's numbered sound to the speaker worker. */
+  const attachSpeaker = (mic: Mic) => {
+    const w = speakerRef.current;
+    if (!w) return;
+    const ch = new MessageChannel();
+    w.postMessage({ type: 'audio-port', port: ch.port2 }, [ch.port2]);
+    mic.addSink('speaker', ch.port1);
+  };
+
+  const onSpeakerWorker = useCallback((w: Worker | null) => {
+    speakerRef.current = w;
+    const mic = micRef.current;
+    if (!mic) return;
+    if (w) attachSpeaker(mic);
+    else mic.removeSink('speaker');
+  }, []);
 
   const connectMic = useCallback(async (raw: boolean): Promise<Mic> => {
     const w = getWorker();
@@ -124,15 +154,16 @@ export default function App() {
     let silentChunks = 0;
     let warned = false;
     rawRef.current = raw;
-    const mic = await openMic({ raw, noiseSuppression: nsRef.current }, channel.port1, (peak) => {
+    // The first microphone of the event counts from 0; a reopened one continues past the last number.
+    const startSample = clockRef.current === null ? 0 : nextStartSample(clockRef.current);
+    const mic = await openMic({ raw, noiseSuppression: nsRef.current }, startSample, { asr: channel.port1 }, (peak) => {
       chunks++;
       loudest = Math.max(loudest, peak);
       // Exact (near) zeros from the very start of a raw microphone: some setups only deliver sound with the browser's
       // own processing, so reopen it that way. Only at the start: later silence is just a pause.
       if (raw && chunks === START_CHECK_SECONDS * CHUNKS_PER_SECOND && loudest < SILENT_PEAK) {
         if (opened && micRef.current === opened) {
-          opened.close();
-          micRef.current = null;
+          stopMic();
           connectMic(false)
             .then((m) => {
               if (phaseRef.current !== 'listening' && phaseRef.current !== 'starting') {
@@ -156,6 +187,8 @@ export default function App() {
       }
     });
     opened = mic;
+    clockRef.current = startSample;
+    attachSpeaker(mic);
     mic.stream.getAudioTracks()[0]?.addEventListener('ended', () => {
       if (micRef.current === mic) {
         setProblem({ key: 'error.mic', fatal: false });
@@ -171,6 +204,7 @@ export default function App() {
     setStopped(false);
     setNoSound(false);
     setDroppedSec(0);
+    setLastPhrase(null);
     setPhase('starting');
     try {
       await connectMic(true);
@@ -296,7 +330,7 @@ export default function App() {
           {t('mic.noiseSuppression')}
         </label>
         <GatePanel worker={getWorker()} listening={listening} />
-        <SpeakerPanel listening={listening} />
+        <SpeakerPanel listening={listening} lastPhrase={lastPhrase} onWorker={onSpeakerWorker} />
       </div>
 
       <div className="status-row">

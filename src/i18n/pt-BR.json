@@ -56,5 +56,7 @@
   "speaker.loading": "Baixando o modelo de voz… {loaded} de {total} MB",
   "speaker.ready": "Modelo de voz pronto e verificado. Inicie as legendas para medir a velocidade. Os nomes nas legendas vêm em uma etapa posterior.",
   "speaker.speed": "Modelo de voz: {ms} ms por janela de voz ({percent}% de um núcleo do processador)",
-  "speaker.captionsContinue": "As legendas continuam sem nomes."
+  "speaker.captionsContinue": "As legendas continuam sem nomes.",
+  "speaker.clock": "Relógio comum: últimas palavras em {from}–{to} s. Nível do som ali no buffer de voz: {db} dB (meio segundo antes: {before} dB).",
+  "speaker.clockMissing": "Relógio comum: as últimas palavras não estão no buffer de voz."
 }

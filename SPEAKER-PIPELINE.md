@@ -163,6 +163,13 @@ Before calling it ready, agree on targets with the owner for: enrolled speech la
 - One 1.5 s window took about 76 ms with `onnxruntime-web` 1.31.1 on one thread, measured in Node on a server, not in a browser. At one window every 0.75 s, that is about 10% of one processor core. Measure it again on an ordinary laptop while TinyASR is running.
 - 2026-12-31, on the build machine (Intel i7-1165G7, Firefox 162, production build, TinyASR on 4 threads at the same time): 86 to 94 ms per window, including the features (about 3 ms), so 12 to 13% of one core. TinyASR used 50 to 65% of real time with and without it. Still to measure on an ordinary laptop, in Chrome or Edge.
 
+**The shared clock** (2026-12-31, `tests/shared-clock.test.ts`, real TinyASR in Node, synthetic speech)
+
+- The worklet numbers samples from 0 at the first microphone of the event. A reopened microphone (after a pause, or a change of noise suppression) starts 30 s past the last number the page saw, because the page learns the count slightly late. The gap is not sound; both workers skip it.
+- Inside the caption worker, the numbers travel with the sound through the level gate and the 30 s queue, so dropped sound also drops its numbers. Each session's clock starts at the first sample pushed into it. Vervoz never replays sound into a session.
+- Across a pause, a microphone reopened mid-session, a language change, the level gate and dropped sound, each phrase's first word started within 0.06 s of the speech, and its last word ended within 0.23 s. With the dropped-sound accounting turned off, the test fails.
+- In Firefox, the speaker worker's buffer had sound (about -21 dB) at the times of the committed words, after a reopen, a language change and a pause.
+
 **Browser features against the Python reference** (2026-12-31, `tests/campplus-reference.test.ts`)
 
 - 135 comparisons on synthetic voices in Spanish, English and Portuguese, clean, noisy and quiet, whole recordings and 1.5 s windows: the lowest cosine similarity was 1.000000 (target: above 0.99). The largest difference in any feature was 0.0008.

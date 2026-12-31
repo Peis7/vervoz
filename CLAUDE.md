@@ -60,7 +60,10 @@ See `SPEAKER-PIPELINE.md`. The approved list is `src/speaker/approved-files.json
 
 - **Vite copies onnxruntime-web's `.wasm` into `dist/assets`** because the package refers to it with `new URL(..., import.meta.url)`. That copy would be unchecked. The speaker worker downloads the approved copy from `/speaker/`, checks it, and passes the bytes in (`env.wasm.wasmBinary`). A plugin in `vite.config.ts` removes the reference. Worker bundles use `worker.plugins`, not the top-level `plugins`.
 - **Feature mistakes fail silently.** Samples must be floats in -1 to 1, and the mean of each mel bin must be subtracted over the window. Getting either wrong still produces voiceprints, but only 0.83 to 0.88 similar to the right ones. The features follow the 3D-Speaker original (torchaudio/kaldi defaults: whole frames only, mel bins up to 8 kHz, no dither). Run the Python reference test after any change to `src/speaker/fbank.ts`.
-- **TinyASR's audio queue drops the oldest sound when recognition falls behind** (`MAX_QUEUED_SECONDS`). Any shared clock must count those dropped samples, or word times drift from the voice windows.
+- **TinyASR's audio queue drops the oldest sound when recognition falls behind** (`MAX_QUEUED_SECONDS`). The pipeline (`src/tinyasr/pipeline.ts`) drops their sample numbers too; without that, word times drift from the voice windows. `tests/shared-clock.test.ts` covers it.
+- **The shared clock goes forward only.** Each new microphone gets a new worklet, so `openMic` takes a start number: 30 s past the last one the page saw. Workers ignore numbers that go back.
+- **A transferred buffer reaches one receiver.** The worklet sends the last sink the original chunk and the others copies; every receiver zeroes its chunk after use.
+- **A wiped ring buffer holds nothing before its next write.** It must not claim 30 s of zeros as held sound, or checks read silence as if it were there.
 
 ## Code conventions
 

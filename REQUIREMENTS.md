@@ -125,7 +125,7 @@ The owner decided these on 2026-12-31. The numbers are starting points for testi
 Speaker build order (decided 2026-12-31, ahead of step 2 like D23; stop after each):
 
 1. CAM++ in a worker, checked against a Python reference on the same recording: similarity above 0.99. *(Built 2026-12-31: lowest similarity 1.000000 on 135 comparisons; waiting for the owner's laptop test.)*
-2. The shared clock, tested with a pause and a language change.
+2. The shared clock, tested with a pause and a language change. *(Built 2026-12-31: also tested with the microphone reopened mid-session, the level gate on, and sound dropped when recognition falls behind. Word times land within 0.3 s of the speech; waiting for the owner's test.)*
 3. Enrollment, matching and names on captions.
 4. Live test with real speakers and a TV, comparing 8 s and 15 s samples. Save only scores, never sound.
 

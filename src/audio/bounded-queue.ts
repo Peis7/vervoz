@@ -23,8 +23,10 @@ export class BoundedAudioQueue {
 
   push(chunk: Float32Array): void {
     if (chunk.length >= this.maxSamples) {
-      this.clear();
-      this.droppedTotal += chunk.length - this.maxSamples;
+      // Everything queued, and the start of this chunk, are dropped (and counted).
+      this.droppedTotal += this.size + chunk.length - this.maxSamples;
+      for (const c of this.chunks) c.fill(0);
+      this.chunks = [];
       this.chunks.push(chunk.slice(chunk.length - this.maxSamples));
       this.size = this.maxSamples;
       chunk.fill(0);

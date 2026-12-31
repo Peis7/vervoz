@@ -56,5 +56,7 @@
   "speaker.loading": "Descargando el modelo de voz… {loaded} de {total} MB",
   "speaker.ready": "Modelo de voz listo y verificado. Inicie los subtítulos para medir su velocidad. Los nombres en los subtítulos llegan en un paso posterior.",
   "speaker.speed": "Modelo de voz: {ms} ms por ventana de voz ({percent}% de un núcleo del procesador)",
-  "speaker.captionsContinue": "Los subtítulos continúan sin nombres."
+  "speaker.captionsContinue": "Los subtítulos continúan sin nombres.",
+  "speaker.clock": "Reloj común: últimas palabras en {from}–{to} s. Nivel de sonido ahí en el búfer de voz: {db} dB (medio segundo antes: {before} dB).",
+  "speaker.clockMissing": "Reloj común: las últimas palabras no están en el búfer de voz."
 }

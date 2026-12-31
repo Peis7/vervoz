@@ -110,7 +110,10 @@ export class LevelGate {
       o = this.step(frame, db, out, o);
     }
     frame.fill(0);
-    return { pcm: o === out.length ? out : out.slice(0, o), frames, open: this.isOpen };
+    if (o === out.length) return { pcm: out, frames, open: this.isOpen };
+    const pcm = out.slice(0, o);
+    out.fill(0);
+    return { pcm, frames, open: this.isOpen };
   }
 
   private step(frame: Float32Array, db: number, out: Float32Array, o: number): number {

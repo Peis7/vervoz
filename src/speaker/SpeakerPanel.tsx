@@ -9,16 +9,41 @@ type State =
   | { kind: 'error'; key: MessageKey; file?: string };
 
 const HOP_MS = 750;
+const RATE = 16000;
+
+/** A committed phrase, as sample numbers on the shared event clock. */
+export interface Phrase {
+  startSample: number;
+  endSample: number;
+}
+
+interface Check {
+  startSample: number;
+  endSample: number;
+  db: number | null;
+  beforeDb: number | null;
+}
 
 /**
- * "Speaker names" switch. Step 1 of the speaker build order: turning it on downloads and checks the voice model in its
- * own worker and, while captions run, measures how long one voiceprint takes. Names on captions come later.
- * Turning it off ends the worker and frees its memory.
+ * "Speaker names" switch. Speaker build steps 1 and 2: turning it on downloads and checks the voice model in its own
+ * worker; while captions run, it measures how long one voiceprint takes, and checks the shared clock by asking the
+ * speaker worker for the sound level where the last phrase was heard. Names on captions come later.
+ * Turning it off ends the worker and frees its memory. `onWorker` gets the worker once it is ready (and null when it
+ * ends), so the page can send it the microphone's sound.
  */
-export function SpeakerPanel({ listening }: { listening: boolean }) {
+export function SpeakerPanel({
+  listening,
+  lastPhrase,
+  onWorker,
+}: {
+  listening: boolean;
+  lastPhrase: Phrase | null;
+  onWorker: (w: Worker | null) => void;
+}) {
   const { t } = useI18n();
   const [state, setState] = useState<State>({ kind: 'off' });
   const [ms, setMs] = useState<number | null>(null);
+  const [check, setCheck] = useState<Check | null>(null);
   const workerRef = useRef<Worker | null>(null);
 
   const send = (m: ToSpeaker) => workerRef.current?.postMessage(m);
@@ -31,11 +56,15 @@ export function SpeakerPanel({ listening }: { listening: boolean }) {
       const m = ev.data;
       if (workerRef.current !== w) return;
       if (m.type === 'progress') setState({ kind: 'loading', loaded: m.loaded, total: m.total });
-      else if (m.type === 'ready') setState({ kind: 'ready' });
-      else if (m.type === 'speed') setMs(m.ms);
+      else if (m.type === 'ready') {
+        setState({ kind: 'ready' });
+        onWorker(w);
+      } else if (m.type === 'speed') setMs(m.ms);
+      else if (m.type === 'check') setCheck(m);
       else if (m.type === 'error') {
         console.error('vervoz speaker worker:', m.detail);
         setState({ kind: 'error', key: `error.${m.kind}` as MessageKey, file: m.file });
+        onWorker(null);
         w.terminate();
         workerRef.current = null;
       }
@@ -44,10 +73,12 @@ export function SpeakerPanel({ listening }: { listening: boolean }) {
   };
 
   const turnOff = () => {
+    onWorker(null);
     workerRef.current?.terminate();
     workerRef.current = null;
     setState({ kind: 'off' });
     setMs(null);
+    setCheck(null);
   };
 
   useEffect(() => () => workerRef.current?.terminate(), []);
@@ -57,8 +88,16 @@ export function SpeakerPanel({ listening }: { listening: boolean }) {
   useEffect(() => {
     if (!ready) return;
     send({ type: 'bench', on: listening });
-    if (!listening) setMs(null);
+    if (!listening) {
+      setMs(null);
+      setCheck(null);
+      send({ type: 'clear' });
+    }
   }, [ready, listening]);
+
+  useEffect(() => {
+    if (ready && listening && lastPhrase) send({ type: 'check', ...lastPhrase });
+  }, [ready, listening, lastPhrase]);
 
   const on = state.kind !== 'off' && state.kind !== 'error';
 
@@ -87,6 +126,18 @@ export function SpeakerPanel({ listening }: { listening: boolean }) {
       {status && (
         <p className="speaker-status" role="status">
           {status}
+        </p>
+      )}
+      {check && (
+        <p className="speaker-status">
+          {check.db === null
+            ? t('speaker.clockMissing')
+            : t('speaker.clock', {
+                from: (check.startSample / RATE).toFixed(2),
+                to: (check.endSample / RATE).toFixed(2),
+                db: Math.round(check.db),
+                before: check.beforeDb === null ? '–' : Math.round(check.beforeDb),
+              })}
         </p>
       )}
       {state.kind === 'error' && (

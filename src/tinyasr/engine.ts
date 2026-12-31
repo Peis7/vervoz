@@ -8,12 +8,18 @@ export interface Word {
   end?: number;
   /** Joined to the previous word without a space. */
   join?: boolean;
+  /**
+   * The same times on the shared event clock (D25), as sample numbers. `start` and `end` above are seconds from the
+   * start of the TinyASR session; these are added by the caption worker.
+   */
+  startSample?: number;
+  endSample?: number;
 }
 
 export type AsrEvent =
   | { type: 'commit'; words: Word[] }
   | { type: 'partial'; open: Word[]; tail: Word[] }
-  | { type: 'eou'; at: number; p: number }
+  | { type: 'eou'; at: number; p: number; atSample?: number }
   | { type: 'replace'; words: Word[] };
 
 /** Starts one helper thread. The app uses a module worker running helper.worker.ts. */

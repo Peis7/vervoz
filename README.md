@@ -5,7 +5,8 @@ laptop connected to the projector. Speech recognition happens on that laptop wit
 [TinyASR](https://github.com/dkaraush/tinyasr) (WebAssembly), and no audio ever leaves it.
 
 Stage 1, step 1: live captions from the microphone in Spanish, English or Portuguese, chosen by hand. Speaker names
-are being added (see `SPEAKER-PIPELINE.md`): so far, the voice model loads and is checked, and its speed is measured.
+are being added (see `SPEAKER-PIPELINE.md`): so far, the voice model loads and is checked, its speed is measured, and
+the words and the voice worker share one clock.
 
 ## Run it
 
@@ -37,7 +38,9 @@ Security Policy at http://localhost:4173.
   it does not match. The same applies to the voice model and its runtime (`src/speaker/approved-files.json`). There
   is no way to skip the check.
 - The voice model for speaker names runs in its own worker and is downloaded only when **Speaker names** is turned
-  on. In this step it receives no microphone sound: its speed check uses generated noise.
+  on. Only then does that worker get a copy of the sound, straight from the AudioWorklet. It holds at most the last 30
+  seconds in a fixed buffer, wiped when captions stop and gone when the switch is turned off. It makes no voiceprint
+  from it yet: its speed check uses generated noise, and its clock check returns only a loudness number.
 
 ## What a host must do
 

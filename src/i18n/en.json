@@ -56,5 +56,7 @@
   "speaker.loading": "Downloading the voice model… {loaded} of {total} MB",
   "speaker.ready": "Voice model ready and checked. Start captions to measure its speed. Names on captions come in a later step.",
   "speaker.speed": "Voice model: {ms} ms per voice window ({percent}% of one processor core)",
-  "speaker.captionsContinue": "Captions continue without speaker names."
+  "speaker.captionsContinue": "Captions continue without speaker names.",
+  "speaker.clock": "Shared clock: last words at {from}–{to} s. Sound level there in the voice buffer: {db} dB (half a second before: {before} dB).",
+  "speaker.clockMissing": "Shared clock: the last words are not in the voice buffer."
 }

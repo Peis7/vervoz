@@ -8,7 +8,7 @@ export type CaptionLang = (typeof CAPTION_LANGS)[number];
 
 export type ToWorker =
   | { type: 'init'; baseUrl: string; threads: number }
-  /** The port the audio worklet sends 16 kHz chunks to. Replaces any earlier port. */
+  /** The port the audio worklet sends numbered 16 kHz chunks to (NumberedChunk). Replaces any earlier port. */
   | { type: 'audio-port'; port: MessagePort }
   | { type: 'start'; lang: CaptionLang }
   /** Level gate settings; they stay in force across sessions. */

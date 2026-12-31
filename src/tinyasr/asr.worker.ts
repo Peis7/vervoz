@@ -1,11 +1,12 @@
 // Recognition worker: downloads and checks the TinyASR files, then turns audio from the worklet into caption events.
 // Audio arrives on a MessagePort straight from the AudioWorklet, so it never passes through the main thread. It goes
 // through the level gate (which holds at most its fixed pre-roll), then waits in a bounded queue until the recognizer
-// takes it. It is never stored or sent anywhere; the page only gets levels (numbers) back.
-import { BoundedAudioQueue } from '../audio/bounded-queue';
-import { LevelGate } from '../audio/gate';
+// takes it. It is never stored or sent anywhere; the page only gets levels (numbers) back. Each chunk carries the
+// number of its first sample on the shared event clock, and words leave with times on that clock (see pipeline.ts).
+import type { NumberedChunk } from '../audio/capture';
 import { TinyAsrEngine } from './engine';
 import { FileError, fetchApproved, type ApprovedName } from './integrity';
+import { CaptionPipeline } from './pipeline';
 import type { FromWorker, ToWorker } from './protocol';
 
 const SAMPLE_RATE = 16000;
@@ -15,10 +16,8 @@ export const MAX_QUEUED_SECONDS = 30;
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 const post = (m: FromWorker) => ctx.postMessage(m);
 
-let engine: TinyAsrEngine | null = null;
+let pipeline: CaptionPipeline | null = null;
 let audioPort: MessagePort | null = null;
-const queue = new BoundedAudioQueue(MAX_QUEUED_SECONDS * SAMPLE_RATE);
-const gate = new LevelGate();
 let drainScheduled = false;
 let reportedDrop = 0;
 // Speed over a sliding window: processing seconds and audio seconds.
@@ -55,23 +54,18 @@ async function init(baseUrl: string, threads: number): Promise<void> {
     eng.dispose();
     throw err;
   }
-  engine = eng;
+  pipeline = new CaptionPipeline(eng, MAX_QUEUED_SECONDS * SAMPLE_RATE);
   post({ type: 'ready', threads: eng.threads, langs: eng.langs() });
 }
 
-function onAudio(ev: MessageEvent<Float32Array>): void {
-  const chunk = ev.data;
-  if (!engine?.hasSession) {
-    chunk.fill(0);
-    return;
-  }
-  const gated = gate.process(chunk);
-  chunk.fill(0);
+function onAudio(ev: MessageEvent<NumberedChunk>): void {
+  const { first, pcm } = ev.data;
+  const gated = pipeline ? pipeline.audio(first, pcm) : (pcm.fill(0), null);
+  if (!gated || !pipeline) return;
   post({ type: 'level', frames: gated.frames, open: gated.open });
-  if (gated.pcm.length) queue.push(gated.pcm);
-  if (queue.dropped > reportedDrop) {
-    post({ type: 'dropped', seconds: (queue.dropped - reportedDrop) / SAMPLE_RATE });
-    reportedDrop = queue.dropped;
+  if (pipeline.dropped > reportedDrop) {
+    post({ type: 'dropped', seconds: (pipeline.dropped - reportedDrop) / SAMPLE_RATE });
+    reportedDrop = pipeline.dropped;
   }
   if (!drainScheduled) {
     drainScheduled = true;
@@ -81,21 +75,19 @@ function onAudio(ev: MessageEvent<Float32Array>): void {
 
 function drain(): void {
   drainScheduled = false;
-  if (!engine?.hasSession || queue.samples === 0) return;
-  const pcm = queue.takeAll();
+  if (!pipeline || pipeline.queued === 0) return;
+  const samples = pipeline.queued;
   const t0 = performance.now();
   let events;
   try {
-    events = engine.push(pcm);
+    events = pipeline.drain();
   } catch (err) {
     post({ type: 'error', kind: 'session', detail: String(err) });
     return;
-  } finally {
-    pcm.fill(0);
   }
   if (events.length) post({ type: 'events', events });
   busySec += (performance.now() - t0) / 1000;
-  audioSec += pcm.length / SAMPLE_RATE;
+  audioSec += samples / SAMPLE_RATE;
   if (audioSec >= 2) {
     post({ type: 'speed', rtf: busySec / audioSec });
     busySec = audioSec = 0;
@@ -103,14 +95,10 @@ function drain(): void {
 }
 
 function stop(): void {
-  gate.reset();
-  queue.clear();
   reportedDrop = 0;
   busySec = audioSec = 0;
-  if (engine?.hasSession) {
-    const events = engine.finish();
-    if (events.length) post({ type: 'events', events });
-  }
+  const events = pipeline?.stop() ?? [];
+  if (events.length) post({ type: 'events', events });
   post({ type: 'stopped' });
 }
 
@@ -127,24 +115,20 @@ ctx.onmessage = async (ev: MessageEvent<ToWorker>) => {
         audioPort.onmessage = onAudio;
         break;
       case 'start':
-        if (!engine) throw new Error('engine not ready');
-        if (engine.hasSession) {
-          // A language change: finish the old session so its last words are kept, then start the new one.
-          drain();
-          const last = engine.finish();
+        if (!pipeline) throw new Error('engine not ready');
+        {
+          // A language change finishes the old session first, so its last words are kept.
+          const last = pipeline.start(m.lang);
           if (last.length) post({ type: 'events', events: last });
         }
-        gate.reset();
-        queue.clear();
         reportedDrop = 0;
-        engine.startSession(m.lang);
         post({ type: 'started', lang: m.lang });
         break;
       case 'stop':
         stop();
         break;
       case 'gate':
-        gate.configure(m.settings);
+        pipeline?.gate.configure(m.settings);
         break;
     }
   } catch (err) {

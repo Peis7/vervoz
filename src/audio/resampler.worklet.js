@@ -1,9 +1,13 @@
 // Microphone at the device's own rate, resampled to 16 kHz (linear interpolation over a 3-tap average), in 40 ms
-// chunks. From TinyASR's demo. Chunks go to the recognition worker through the port it is given; only a loudness
-// level (one number) goes back to the page. Nothing is kept here beyond the current chunk.
+// chunks. From TinyASR's demo. Every 16 kHz sample is numbered on the shared event clock (D25), starting at
+// processorOptions.startSample: each chunk goes out as { first, pcm }, where `first` is its first sample's number.
+// Chunks go to the workers through the ports they are given (the caption worker's, and the speaker worker's when
+// speaker names are on, which gets a copy). Only a loudness level and the next sample number go back to the page.
+// Nothing is kept here beyond the current chunk.
 class Resampler16k extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
+    this.next = (options && options.processorOptions && options.processorOptions.startSample) || 0;
     this.r = sampleRate / 16000;
     this.t = 0;
     this.p = 0;
@@ -11,9 +15,19 @@ class Resampler16k extends AudioWorkletProcessor {
     this.out = new Float32Array(640);
     this.n = 0;
     this.peak = 0;
-    this.sink = null;
+    /** name -> MessagePort */
+    this.sinks = new Map();
     this.port.onmessage = (ev) => {
-      if (ev.data && ev.data.sink) this.sink = ev.data.sink;
+      const m = ev.data || {};
+      if (m.sink && m.name) {
+        const old = this.sinks.get(m.name);
+        if (old) old.close();
+        this.sinks.set(m.name, m.sink);
+      } else if (m.unsink) {
+        const old = this.sinks.get(m.unsink);
+        if (old) old.close();
+        this.sinks.delete(m.unsink);
+      }
     };
   }
 
@@ -23,10 +37,19 @@ class Resampler16k extends AudioWorkletProcessor {
     if (a > this.peak) this.peak = a;
     if (this.n === this.out.length) {
       const chunk = this.out;
+      const first = this.next;
+      this.next += chunk.length;
       this.out = new Float32Array(640);
       this.n = 0;
-      if (this.sink) this.sink.postMessage(chunk, [chunk.buffer]);
-      this.port.postMessage({ peak: this.peak });
+      let i = 0;
+      const last = this.sinks.size - 1;
+      for (const sink of this.sinks.values()) {
+        // A transferred buffer reaches one receiver only: the others get copies.
+        const pcm = i++ === last ? chunk : chunk.slice();
+        sink.postMessage({ first, pcm }, [pcm.buffer]);
+      }
+      if (last < 0) chunk.fill(0);
+      this.port.postMessage({ peak: this.peak, next: this.next });
       this.peak = 0;
     }
   }
