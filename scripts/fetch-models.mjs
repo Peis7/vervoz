@@ -4,18 +4,34 @@
 //   public/tinyasr/  TinyASR, from src/tinyasr/approved-files.json (GitHub at the pinned commit)
 //   public/speaker/  CAM++ and the onnxruntime-web .wasm, from src/speaker/approved-files.json (the model from the
 //                    sherpa-onnx release, the .wasm from the pinned package in node_modules)
+//   public/translation/  Bergamot translation packages and the engine .wasm, from src/translation/approved-files.json
+//                    (the packages from Mozilla's storage, the .wasm from the pinned package in node_modules). A
+//                    model is also unpacked and checked against the registry's hash of the unpacked file.
 //
 //   npm run fetch-models                       download
 //   npm run fetch-models -- --from <dir>       copy TinyASR from a local checkout of the pinned commit instead
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = async (p) => JSON.parse(await readFile(join(root, p), 'utf8'));
 const tinyasr = await readJson('src/tinyasr/approved-files.json');
 const speaker = await readJson('src/speaker/approved-files.json');
+const translationList = await readJson('src/translation/approved-files.json');
+// One flat list: file names are unique across directions (they carry the pair, such as model.esen...).
+const translation = {
+  files: {
+    ...translationList.engine,
+    ...Object.fromEntries(
+      translationList.directions.flatMap((d) =>
+        d.files.map((f) => [f.name, { ...f, url: translationList.source.models.baseUrl + d.source + f.name }]),
+      ),
+    ),
+  },
+};
 const fromIdx = process.argv.indexOf('--from');
 const fromDir = fromIdx > 0 ? resolve(process.argv[fromIdx + 1]) : null;
 
@@ -35,7 +51,7 @@ function getBytes(entry) {
 }
 
 let failed = 0;
-for (const [dir, list] of [['tinyasr', tinyasr], ['speaker', speaker]]) {
+for (const [dir, list] of [['tinyasr', tinyasr], ['speaker', speaker], ['translation', translation]]) {
   const outDir = join(root, 'public', dir);
   await mkdir(outDir, { recursive: true });
   for (const [name, entry] of Object.entries(list.files)) {
@@ -58,6 +74,15 @@ for (const [dir, list] of [['tinyasr', tinyasr], ['speaker', speaker]]) {
       failed++;
       console.log(`REFUSED\n  expected ${entry.sha256}\n  got      ${got}`);
       continue;
+    }
+    if (entry.unpackedSha256) {
+      const unpacked = gunzipSync(bytes);
+      const gotUnpacked = sha256(unpacked);
+      if (gotUnpacked !== entry.unpackedSha256 || unpacked.length !== entry.unpackedBytes) {
+        failed++;
+        console.log(`REFUSED: the unpacked model does not match the registry\n  expected ${entry.unpackedSha256}\n  got      ${gotUnpacked}`);
+        continue;
+      }
     }
     const tmp = `${target}.partial`;
     await writeFile(tmp, bytes);

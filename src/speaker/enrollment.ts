@@ -1,6 +1,6 @@
 // Turning an enrollment's windows into one voiceprint, with the checks that ask for another try (SPEAKER-PIPELINE.md
 // section 7). The voiceprint is the average of the windows' length-1 vectors, scaled to length 1.
-import { cosine, normalize } from './campplus';
+import { cosine, normalize } from './vectors';
 
 /** Seconds of real speech to collect (P26). */
 export const ENROLL_TARGET_SECONDS = 8;

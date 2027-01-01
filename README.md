@@ -14,12 +14,16 @@ Needs Node 18.18 or newer.
 
 ```sh
 npm install
-npm run fetch-models   # downloads ~37 MB of TinyASR files and ~28 MB for speaker names, and checks each fingerprint
+npm run fetch-models   # downloads ~37 MB of TinyASR files, ~28 MB for speaker names and ~103 MB of translation
+                       # models, and checks each fingerprint
 npm run dev            # http://localhost:5173
 ```
 
 Open the page, wait for "Ready", choose the caption language, and press **Start captions**. The browser asks for
 the microphone. Use Chrome, Edge or Firefox on a laptop.
+
+Translation is being built (see `TRANSLATION.md`). Its speed test is at http://localhost:5173/translate-test.html;
+it is not linked from the app and does not change the live captions.
 
 `npm test` runs the tests. `npm run build` and then `npm run preview` serve the production build with its Content
 Security Policy at http://localhost:4173.
@@ -53,7 +57,7 @@ Hosting is not chosen yet. Whatever serves `dist/` must:
 1. Send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every
    response, as real headers. Without them recognition falls back to one thread, which is much slower.
 2. Send the Content-Security-Policy from `vite.config.ts` as a header too (the build also puts it in a meta tag).
-3. Serve the files in `tinyasr/` and `speaker/` byte for byte: **no `Content-Encoding: gzip` on the `.gz` files**. Otherwise the
+3. Serve the files in `tinyasr/`, `speaker/` and `translation/` byte for byte: **no `Content-Encoding: gzip` on the `.gz` files**. Otherwise the
    browser unpacks them before the fingerprint check, and the app refuses them. The Vite dev server has this
    problem, which is why `vite.config.ts` serves those files itself.
 
@@ -61,5 +65,8 @@ Hosting is not chosen yet. Whatever serves `dist/` must:
 
 Speech recognition by [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0). Speaker voiceprints by CAM++ from
 [3D-Speaker](https://github.com/modelscope/3D-Speaker) (Apache 2.0), run with
-[ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). Vervoz is an independent project
-and is not made or endorsed by Telegram.
+[ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). Translation by
+[Bergamot](https://github.com/browsermt/bergamot-translator), in the build of
+[`@anylang/bergamot-wasm`](https://github.com/translate-tools/core/tree/master/packages/bergamot-wasm), with
+[Mozilla's translation models](https://github.com/mozilla/translations) (all MPL 2.0). Vervoz is an independent
+project and is not made or endorsed by Telegram or Mozilla.

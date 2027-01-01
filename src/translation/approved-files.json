@@ -1,0 +1,145 @@
+{
+  "source": {
+    "models": {
+      "registry": "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json",
+      "baseUrl": "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/",
+      "checked": "2027-01-01",
+      "release": "Release",
+      "license": "MPL-2.0",
+      "note": "sha256 is of the .gz bytes as downloaded. unpackedSha256 is the registry's uncompressedHash; the registry has no hash for lex and vocab files, so ours is the only check on them."
+    },
+    "engine": {
+      "package": "@anylang/bergamot-wasm",
+      "version": "1.0.0",
+      "license": "MPL-2.0",
+      "npmIntegrity": "sha512-J0pftFAI2A8lI9GtEcE6UgywvKYTU8gaGW2wyUdXfji1PyeSFh9jCeM7TijMp/QXZxK3nidg+EQ1N6gRKQk+OA==",
+      "builtFrom": "browsermt/bergamot-translator v0.4.5 at 05a8778, Emscripten 3.1.8 (by the package author; see TRANSLATION.md T66)",
+      "source": "https://github.com/translate-tools/core/tree/master/packages/bergamot-wasm"
+    }
+  },
+  "engine": {
+    "bergamot-translator-worker.wasm": {
+      "npm": "@anylang/bergamot-wasm/build/bergamot-translator-worker.wasm",
+      "sha256": "68eda6d8db77adc1ea1bcd0c3efcf42254620f344b350a00179daa24a06b023a",
+      "bytes": 5176286
+    }
+  },
+  "directions": [
+    {
+      "id": "es-en",
+      "from": "es",
+      "to": "en",
+      "version": "2027-01-01",
+      "source": "models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/",
+      "files": [
+        {
+          "role": "model",
+          "name": "model.esen.intgemm.alphas.bin.gz",
+          "bytes": 23288494,
+          "sha256": "54247f1e057180bca1d404dfd5c12836f65bc96cef7af98e59e55acb8bd093b1",
+          "unpackedBytes": 31561787,
+          "unpackedSha256": "4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033"
+        },
+        {
+          "role": "lex",
+          "name": "lex.50.50.esen.s2t.bin.gz",
+          "bytes": 2543246,
+          "sha256": "3d7856bfa3b12804bdc80f12fd828fd9062c462113ab73fbf87c5c3b68420813"
+        },
+        {
+          "role": "vocab",
+          "name": "vocab.esen.spm.gz",
+          "bytes": 409312,
+          "sha256": "1658b529b8858cf2e1e8cef2c4e2d69654d77b5f714ac52205864b336dfeb3ee"
+        }
+      ]
+    },
+    {
+      "id": "en-es",
+      "from": "en",
+      "to": "es",
+      "version": "2027-01-01",
+      "source": "models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/",
+      "files": [
+        {
+          "role": "model",
+          "name": "model.enes.intgemm.alphas.bin.gz",
+          "bytes": 22698792,
+          "sha256": "fe4025fde24a4d5f80533cfb7acd53d0eb7f194dfc2d8f427f0d4563cfb6ac06",
+          "unpackedBytes": 31561787,
+          "unpackedSha256": "3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c"
+        },
+        {
+          "role": "lex",
+          "name": "lex.50.50.enes.s2t.bin.gz",
+          "bytes": 2265250,
+          "sha256": "37a067966f28ff0ba430fddb7412bc5b07afa2cd2fd5a46d9ad74045a1a06380"
+        },
+        {
+          "role": "vocab",
+          "name": "vocab.enes.spm.gz",
+          "bytes": 409312,
+          "sha256": "ae2760c04bc6eb5362b16e5c2f145c376bb04bac421c33ba3c0766805e6f03b3"
+        }
+      ]
+    },
+    {
+      "id": "pt-en",
+      "from": "pt",
+      "to": "en",
+      "version": "2027-01-01",
+      "source": "models/pt-en/retrain_hr_drxrs5bGSsOWvfK9lyZISw/exported/",
+      "files": [
+        {
+          "role": "model",
+          "name": "model.pten.intgemm.alphas.bin.gz",
+          "bytes": 22700409,
+          "sha256": "f2d2bb46d452cef561d35504bd198fa6c6ffc47187ee987406a2ac05d9c3935f",
+          "unpackedBytes": 31561787,
+          "unpackedSha256": "7b854f1ec5a485dd33efd7c1bc01dd7d5a57f566957c5e47722af333f0ce9157"
+        },
+        {
+          "role": "lex",
+          "name": "lex.50.50.pten.s2t.bin.gz",
+          "bytes": 2487847,
+          "sha256": "b31185389533a97177cbf68ea756b78bfbaa24d31a865d72c6ed203fa414b2f6"
+        },
+        {
+          "role": "vocab",
+          "name": "vocab.pten.spm.gz",
+          "bytes": 408686,
+          "sha256": "28c9eb4fb13f8eb661f6bb098560a1bf368d25ff890275028ea9d4f3f97b0416"
+        }
+      ]
+    },
+    {
+      "id": "en-pt",
+      "from": "en",
+      "to": "pt",
+      "version": "2027-01-01",
+      "source": "models/en-pt/retrain_hr_fix_names_Vnb0RUXTTd67hR-oLHM3eg/exported/",
+      "files": [
+        {
+          "role": "model",
+          "name": "model.enpt.intgemm.alphas.bin.gz",
+          "bytes": 23340019,
+          "sha256": "afb5ae08a2e40b622cd191584cca1df00721fea43de85cec74191fc180370f08",
+          "unpackedBytes": 31561787,
+          "unpackedSha256": "07892fd2544ee79dcb643615d8f2debb9793fae16842e87c328e27a3dd26a770"
+        },
+        {
+          "role": "lex",
+          "name": "lex.50.50.enpt.s2t.bin.gz",
+          "bytes": 2117608,
+          "sha256": "265cff4ca31d3fc95628181de98cf668868b44903d69680284dc456aa4191545"
+        },
+        {
+          "role": "vocab",
+          "name": "vocab.enpt.spm.gz",
+          "bytes": 408686,
+          "sha256": "c2fbaf26f10563c77fa95cca465ad3666f61dd08bfaef5bb170abd582901f389"
+        }
+      ]
+    }
+  ]
+}

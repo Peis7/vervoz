@@ -138,9 +138,22 @@ Speaker build order (decided 2026-12-31, ahead of step 2 like D23; stop after ea
 3. Enrollment, matching and names on captions. *(Built 2026-12-31, with the Privacy and About pages; tested on synthetic voices only, see `SPEAKER-PIPELINE.md`. Waiting for the owner's test.)*
 4. Live test with real speakers and a TV, comparing 8 s and 15 s samples. Save only scores, never sound.
 
+## Translation
+
+The owner decided on 2027-01-01 to add on-device caption translation with Bergamot. Details, proposals and the build order are in `TRANSLATION.md`; its decisions are D31 to D34, and the owner accepted its other proposals as starting defaults.
+
+| ID | Requirement |
+| --- | --- |
+| D31 | Captions are translated with Bergamot, on the device. Caption text is never sent, saved or logged. |
+| D32 | The user can turn translation on and choose from the available languages. |
+| D33 | With translation on, show the original and the translation. On a small screen, show only the translation. |
+| D34 | Start with Spanish, English and Portuguese only. |
+
+Translation build order (decided 2027-01-01; stop after each): 1. speed test page, 2. model list and downloads, 3. finished sentences to the worker, 4. interface, 5. "Prepare languages" and offline. *(Step 1 built 2027-01-01; results in `TRANSLATION.md`. Waiting for the owner's Chrome and Edge results.)*
+
 ## Not in stage 1
 
-Fine-tuning (decided). Also proposed as out of scope: translation, event word lists, a separate operator screen, live corrections, captions over slides, captions on phones, saved transcripts, captions for online videos, and mid-talk language switching.
+Fine-tuning (decided). Translation is in stage 1 (decided 2027-01-01, D31). Also proposed as out of scope: event word lists, a separate operator screen, live corrections, captions over slides, captions on phones, saved transcripts, captions for online videos, and mid-talk language switching.
 
 ## Build order (decided, D18)
 

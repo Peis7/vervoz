@@ -6,7 +6,7 @@
 //    for anyone who is not enrolled);
 //  - while enrolling, kept until the enrollment finishes and averaged into the new voice's voiceprint.
 // Voiceprints live only in memory and are erased by clearVoices() or when the worker ends (D29).
-import { cosine } from './campplus';
+import { cosine } from './vectors';
 import { ENROLL_TARGET_SECONDS, finishEnrollment, type EnrollFailure } from './enrollment';
 import { decide, MAX_QUEUE_SECONDS, RATE, Smoother, StretchTracker, type Label, type Span } from './matching';
 import { SampleRing } from './sample-ring';

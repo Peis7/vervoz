@@ -4,23 +4,9 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { fbank, NUM_BINS, subtractMean } from './fbank';
 
-export const EMBEDDING_DIM = 192;
+import { normalize } from './vectors';
 
-/** Scales `v` to length 1 in place and returns it. */
-export function normalize(v: Float32Array): Float32Array {
-  let n = 0;
-  for (let i = 0; i < v.length; i++) n += v[i] * v[i];
-  n = Math.sqrt(n);
-  if (n > 0) for (let i = 0; i < v.length; i++) v[i] /= n;
-  return v;
-}
-
-/** Cosine similarity: the dot product of two length-1 vectors. */
-export function cosine(a: Float32Array, b: Float32Array): number {
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d += a[i] * b[i];
-  return d;
-}
+export { cosine, EMBEDDING_DIM, normalize } from './vectors';
 
 export class CamPlus {
   private constructor(private session: ort.InferenceSession) {}

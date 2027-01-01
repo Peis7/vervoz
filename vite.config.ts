@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import approved from './src/tinyasr/approved-files.json';
 import speakerApproved from './src/speaker/approved-files.json';
+import { TRANSLATION_FILES } from './src/translation/manifest';
 
 // Cross-origin isolation lets TinyASR use threads (SharedArrayBuffer). These are real headers here; the production
 // host must send the same ones (see README). Without them the app falls back to one thread.
@@ -39,17 +40,21 @@ const cspMeta = (): Plugin => ({
   ],
 });
 
-// The model files (TinyASR, and CAM++ for speaker names) must reach the browser byte for byte, because their fingerprints are of the exact bytes. Vite's
+// The model files (TinyASR, CAM++ for speaker names, Bergamot for translation) must reach the browser byte for byte, because their fingerprints are of the exact bytes. Vite's
 // static server sends .gz files with `Content-Encoding: gzip`, which makes the browser unpack them first (and the
 // check then refuses them). This serves only the approved files, as plain binary data. The production host must do
 // the same (see README).
-const MODEL_DIRS: Record<string, object> = { tinyasr: approved.files, speaker: speakerApproved.files };
+const MODEL_DIRS: Record<string, object> = {
+  tinyasr: approved.files,
+  speaker: speakerApproved.files,
+  translation: TRANSLATION_FILES,
+};
 
 const modelFiles = (): Plugin => {
   const handler =
     (dir: string) =>
     (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-      const m = /^\/(tinyasr|speaker)\/([^/?#]+)(?:[?#].*)?$/.exec(req.url ?? '');
+      const m = /^\/(tinyasr|speaker|translation)\/([^/?#]+)(?:[?#].*)?$/.exec(req.url ?? '');
       if (!m) return next();
       const name = decodeURIComponent(m[2]);
       if (!Object.hasOwn(MODEL_DIRS[m[1]], name)) {
@@ -99,10 +104,15 @@ export default defineConfig({
   server: { headers: isolation },
   preview: { headers: { ...isolation, 'Content-Security-Policy': CSP } },
   worker: { format: 'es', plugins: () => [ortNoWasmCopy()] },
-  // Optimize it up front, so the dev server does not reload the page the first time the speaker worker imports it.
-  optimizeDeps: { include: ['onnxruntime-web/wasm'] },
+  // Optimize them up front, so the dev server does not reload the page the first time a worker imports one.
+  optimizeDeps: { include: ['onnxruntime-web/wasm', '@anylang/bergamot-wasm'] },
   // Never inline assets as data: URLs: the CSP only allows scripts (the audio worklet) from the app's own origin.
-  build: { target: 'es2022', assetsInlineLimit: 0 },
+  build: {
+    target: 'es2022',
+    assetsInlineLimit: 0,
+    // translate-test.html: the Bergamot speed test (TRANSLATION.md build step 1). It is not linked from the app.
+    rollupOptions: { input: { main: 'index.html', translateTest: 'translate-test.html' } },
+  },
   test: {
     environment: 'node',
     setupFiles: ['tests/setup.ts'],

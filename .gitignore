@@ -3,6 +3,7 @@ dist/
 # Model files are downloaded and checked by `npm run fetch-models`, never committed
 public/tinyasr/
 public/speaker/
+public/translation/
 *.log
 .DS_Store
 .venv-ref/

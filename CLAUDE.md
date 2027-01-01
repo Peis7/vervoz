@@ -66,6 +66,16 @@ See `SPEAKER-PIPELINE.md`. The approved list is `src/speaker/approved-files.json
 - **A transferred buffer reaches one receiver.** The worklet sends the last sink the original chunk and the others copies; every receiver zeroes its chunk after use.
 - **A wiped ring buffer holds nothing before its next write.** It must not claim 30 s of zeros as held sound, or checks read silence as if it were there.
 
+## Translation (Bergamot) facts and traps
+
+See `TRANSLATION.md`. The approved list is `src/translation/approved-files.json`: packages by direction, plus the engine `.wasm`. File names are unique across directions, so they are served flat from `/translation/`.
+
+- **The engine's memory grows to about 1 GB** with two models, about 460 MB the first time each model translates, and it never shrinks. Loading the models alone takes under 100 MB. The Marian settings tried did not change it. Free memory by ending the worker, not by `.delete()`.
+- **The first translation after loading a model is slow** (400–700 ms); later ones take tens of milliseconds. Do not judge speed from the first sentence.
+- **Pass the checked engine bytes in (`wasmBinary`).** Then the glue fetches nothing. Never load it from a CDN, although the package README shows that.
+- **Every `ResponseOptions` field must be present** (`alignment`, `html`, `qualityScores`), or the call throws.
+- **A page that imports anything from a file that imports `onnxruntime-web` pulls the runtime and a copy of its `.wasm` into the page bundle**, even if it only uses a small helper. Keep such helpers in files without that import (`src/speaker/vectors.ts`), and check `dist/assets` after a build: it should hold no `.wasm`.
+
 ## Code conventions
 
 - Put every visible string in the translation files (Spanish, English, Portuguese). No hard-coded text in components.
@@ -81,8 +91,9 @@ See `SPEAKER-PIPELINE.md`. The approved list is `src/speaker/approved-files.json
 Node 18.18 or newer.
 
 - `npm install`: install the pinned packages.
-- `npm run fetch-models`: put the approved model files in place and check every fingerprint: TinyASR into `public/tinyasr/`, and CAM++ plus the onnxruntime-web `.wasm` into `public/speaker/` (both git-ignored). Add `-- --from <dir>` to copy TinyASR from a local checkout of the pinned commit instead.
+- `npm run fetch-models`: put the approved model files in place and check every fingerprint: TinyASR into `public/tinyasr/`, CAM++ plus the onnxruntime-web `.wasm` into `public/speaker/`, and the Bergamot packages plus its `.wasm` into `public/translation/` (all git-ignored). Each translation model is also checked unpacked against Mozilla's registry hash. Add `-- --from <dir>` to copy TinyASR from a local checkout of the pinned commit instead.
 - `npm run dev`: dev server at http://localhost:5173 with the cross-origin isolation headers.
 - `npm test`: unit tests, plus end-to-end recognition on the real files when they are present and `espeak-ng` and `ffmpeg` are installed.
 - CAM++ check against the Python reference (part of `npm test`, skipped without the Python tools): `python3 -m venv .venv-ref && .venv-ref/bin/pip install -r scripts/requirements-reference.txt`, then `VERVOZ_PYTHON=.venv-ref/bin/python npm test`.
+- Translation speed test: `npm run dev`, then http://localhost:5173/translate-test.html.
 - `npm run typecheck`, `npm run build`, `npm run preview`: production build in `dist/`, served with the production CSP at http://localhost:4173.
