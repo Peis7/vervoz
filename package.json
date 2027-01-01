@@ -17,6 +17,7 @@
   "dependencies": {
     "@anylang/bergamot-wasm": "1.0.0",
     "onnxruntime-web": "1.31.1",
+    "phonon-tts": "0.10.2",
     "react": "19.1.10",
     "react-dom": "19.1.10"
   },

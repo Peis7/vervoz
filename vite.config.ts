@@ -7,6 +7,7 @@ import { defineConfig } from 'vitest/config';
 import approved from './src/tinyasr/approved-files.json';
 import speakerApproved from './src/speaker/approved-files.json';
 import { TRANSLATION_FILES } from './src/translation/manifest';
+import voiceApproved from './src/voice/approved-files.json';
 
 // Cross-origin isolation lets TinyASR use threads (SharedArrayBuffer). These are real headers here; the production
 // host must send the same ones (see README). Without them the app falls back to one thread.
@@ -15,13 +16,15 @@ const isolation = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
-// Connections only to the app's own origin. WebAssembly needs 'wasm-unsafe-eval' (never 'unsafe-eval').
+// Connections only to the app's own origin. WebAssembly needs 'wasm-unsafe-eval' (never 'unsafe-eval'). The voice
+// engine reads the checked files through blob: URLs (VOICE.md, traps), so connect-src allows blob: too. Anything else,
+// huggingface.co included, is blocked.
 // Applied to the production build only: the dev server injects inline scripts for hot reload.
 export const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' blob:",
   "img-src 'self' data:",
   "style-src 'self'",
   "font-src 'self'",
@@ -40,7 +43,7 @@ const cspMeta = (): Plugin => ({
   ],
 });
 
-// The model files (TinyASR, CAM++ for speaker names, Bergamot for translation) must reach the browser byte for byte, because their fingerprints are of the exact bytes. Vite's
+// The model files (TinyASR, CAM++ for speaker names, Bergamot for translation, Pocket TTS for the voice) must reach the browser byte for byte, because their fingerprints are of the exact bytes. Vite's
 // static server sends .gz files with `Content-Encoding: gzip`, which makes the browser unpack them first (and the
 // check then refuses them). This serves only the approved files, as plain binary data. The production host must do
 // the same (see README).
@@ -48,13 +51,14 @@ const MODEL_DIRS: Record<string, object> = {
   tinyasr: approved.files,
   speaker: speakerApproved.files,
   translation: TRANSLATION_FILES,
+  voice: voiceApproved.files,
 };
 
 const modelFiles = (): Plugin => {
   const handler =
     (dir: string) =>
     (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-      const m = /^\/(tinyasr|speaker|translation)\/([^/?#]+)(?:[?#].*)?$/.exec(req.url ?? '');
+      const m = /^\/(tinyasr|speaker|translation|voice)\/([^/?#]+)(?:[?#].*)?$/.exec(req.url ?? '');
       if (!m) return next();
       const name = decodeURIComponent(m[2]);
       if (!Object.hasOwn(MODEL_DIRS[m[1]], name)) {
@@ -99,19 +103,50 @@ const ortNoWasmCopy = (): Plugin => ({
   },
 });
 
+// phonon-tts (the voice engine) points to its four .wasm builds with `new URL(..., import.meta.url)`, so Vite would
+// copy them into dist/assets unchecked, and the package would load one if it was not given a URL. The voice engine
+// always passes blob: URLs of the checked copies from /voice/ (src/voice/engine.ts). Point the package's own
+// references nowhere, in dev and in the build, and fail if the package changes shape.
+const PHONON_WASM_URLS: Record<string, string[]> = {
+  'worker.js': [
+    "new URL('./wasm-threads/phonon_tts_simd_bg.wasm', import.meta.url)",
+    "new URL('./wasm/phonon_tts_simd_bg.wasm', import.meta.url)",
+  ],
+  'wasm/phonon_tts.js': ["new URL('phonon_tts_bg.wasm', import.meta.url)"],
+  'wasm-threads/phonon_tts.js': ["new URL('phonon_tts_bg.wasm', import.meta.url)"],
+};
+const phononNoWasmCopy = (): Plugin => ({
+  name: 'vervoz-phonon-no-wasm-copy',
+  enforce: 'pre',
+  transform(code, id) {
+    const m = /[\\/]node_modules[\\/]phonon-tts[\\/](worker\.js|wasm[\\/]phonon_tts\.js|wasm-threads[\\/]phonon_tts\.js)(?:\?.*)?$/.exec(id);
+    if (!m) return null;
+    const refs = PHONON_WASM_URLS[m[1].replaceAll('\\', '/')];
+    let out = code;
+    for (const ref of refs) {
+      const count = out.split(ref).length - 1;
+      if (count !== 1) this.error(`expected 1 reference "${ref}" in phonon-tts/${m[1]}, found ${count}; review this plugin`);
+      out = out.replace(ref, '"about:invalid#vervoz-passes-checked-bytes"');
+    }
+    return { code: out, map: null };
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), cspMeta(), modelFiles()],
+  plugins: [react(), cspMeta(), modelFiles(), phononNoWasmCopy()],
   server: { headers: isolation },
   preview: { headers: { ...isolation, 'Content-Security-Policy': CSP } },
-  worker: { format: 'es', plugins: () => [ortNoWasmCopy()] },
+  worker: { format: 'es', plugins: () => [ortNoWasmCopy(), phononNoWasmCopy()] },
   // Optimize them up front, so the dev server does not reload the page the first time a worker imports one.
-  optimizeDeps: { include: ['onnxruntime-web/wasm', '@anylang/bergamot-wasm'] },
+  // phonon-tts is left out: it finds its worker with `new URL('./worker.js', import.meta.url)`, which pre-bundling breaks.
+  optimizeDeps: { include: ['onnxruntime-web/wasm', '@anylang/bergamot-wasm'], exclude: ['phonon-tts'] },
   // Never inline assets as data: URLs: the CSP only allows scripts (the audio worklet) from the app's own origin.
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,
-    // translate-test.html: the Bergamot speed test (TRANSLATION.md build step 1). It is not linked from the app.
-    rollupOptions: { input: { main: 'index.html', translateTest: 'translate-test.html' } },
+    // translate-test.html: the Bergamot speed test (TRANSLATION.md build step 1). voice-test.html: the voice test
+    // (VOICE.md build step 1). Neither is linked from the app.
+    rollupOptions: { input: { main: 'index.html', translateTest: 'translate-test.html', voiceTest: 'voice-test.html' } },
   },
   test: {
     environment: 'node',

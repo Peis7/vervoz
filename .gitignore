@@ -4,6 +4,7 @@ dist/
 public/tinyasr/
 public/speaker/
 public/translation/
+public/voice/
 *.log
 .DS_Store
 .venv-ref/

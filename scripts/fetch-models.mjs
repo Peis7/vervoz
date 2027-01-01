@@ -7,6 +7,9 @@
 //   public/translation/  Bergamot translation packages and the engine .wasm, from src/translation/approved-files.json
 //                    (the packages from Mozilla's storage, the .wasm from the pinned package in node_modules). A
 //                    model is also unpacked and checked against the registry's hash of the unpacked file.
+//   public/voice/    Pocket TTS (spoken translations) and the phonon-tts .wasm files, from src/voice/approved-files.json
+//                    (the model, tokenizer and voice from Hugging Face at pinned revisions, the .wasm from the pinned
+//                    package in node_modules)
 //
 //   npm run fetch-models                       download
 //   npm run fetch-models -- --from <dir>       copy TinyASR from a local checkout of the pinned commit instead
@@ -21,6 +24,7 @@ const readJson = async (p) => JSON.parse(await readFile(join(root, p), 'utf8'));
 const tinyasr = await readJson('src/tinyasr/approved-files.json');
 const speaker = await readJson('src/speaker/approved-files.json');
 const translationList = await readJson('src/translation/approved-files.json');
+const voice = await readJson('src/voice/approved-files.json');
 // One flat list: file names are unique across directions (they carry the pair, such as model.esen...).
 const translation = {
   files: {
@@ -51,7 +55,7 @@ function getBytes(entry) {
 }
 
 let failed = 0;
-for (const [dir, list] of [['tinyasr', tinyasr], ['speaker', speaker], ['translation', translation]]) {
+for (const [dir, list] of [['tinyasr', tinyasr], ['speaker', speaker], ['translation', translation], ['voice', voice]]) {
   const outDir = join(root, 'public', dir);
   await mkdir(outDir, { recursive: true });
   for (const [name, entry] of Object.entries(list.files)) {

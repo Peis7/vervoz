@@ -79,6 +79,18 @@ See `TRANSLATION.md`. The approved list is `src/translation/approved-files.json`
 - **Every `ResponseOptions` field must be present** (`alignment`, `html`, `qualityScores`), or the call throws.
 - **A page that imports anything from a file that imports `onnxruntime-web` pulls the runtime and a copy of its `.wasm` into the page bundle**, even if it only uses a small helper. Keep such helpers in files without that import (`src/speaker/vectors.ts`), and check `dist/assets` after a build: it should hold no `.wasm`.
 
+## Voice (Pocket TTS) facts and traps
+
+See `VOICE.md`. The approved list is `src/voice/approved-files.json`; the engine config is `src/voice/pocket-config.json` (the tested one in `VOICE.md`). Files are served flat from `/voice/`.
+
+- **The package must only get checked bytes.** `src/voice/engine.ts` checks each file, then hands the package `blob:` URLs of the checked bytes (the voice as bytes), with `cache: false` and always a `model`. Without a `model` it downloads from Hugging Face; with its cache on it saves files without checking them.
+- **phonon-tts finds its `.wasm` with `new URL(..., import.meta.url)`.** A plugin in `vite.config.ts` points those references nowhere, in dev and in the build (both `plugins` and `worker.plugins`), so an unchecked copy is never emitted or loaded. It fails the build if the package changes shape. Pass all the `.wasm` URLs the browser needs (`engineFiles`).
+- **Keep phonon-tts out of `optimizeDeps`**: pre-bundling breaks its `new URL('./worker.js', import.meta.url)`.
+- **Use `stream()`, never `synth()` or `synthWav()`**, and play each piece from memory (`src/voice/player.ts`). Generated speech is audio: never save, export or log it.
+- **The engine's memory** is about 400 MB of WebAssembly with one language and one voice. Loading briefly holds the 219 MB model about three times. End the worker (`dispose()`) to free it.
+- **The engine stops with "unreachable" in Node 18**; it is tested in the browser only.
+- **The production CSP allows `blob:` in `connect-src`** for the voice. Do not add any other origin.
+
 ## Code conventions
 
 - Put every visible string in the translation files (Spanish, English, Portuguese). No hard-coded text in components.
@@ -94,9 +106,10 @@ See `TRANSLATION.md`. The approved list is `src/translation/approved-files.json`
 Node 18.18 or newer.
 
 - `npm install`: install the pinned packages.
-- `npm run fetch-models`: put the approved model files in place and check every fingerprint: TinyASR into `public/tinyasr/`, CAM++ plus the onnxruntime-web `.wasm` into `public/speaker/`, and the Bergamot packages plus its `.wasm` into `public/translation/` (all git-ignored). Each translation model is also checked unpacked against Mozilla's registry hash. Add `-- --from <dir>` to copy TinyASR from a local checkout of the pinned commit instead.
+- `npm run fetch-models`: put the approved model files in place and check every fingerprint: TinyASR into `public/tinyasr/`, CAM++ plus the onnxruntime-web `.wasm` into `public/speaker/`, the Bergamot packages plus its `.wasm` into `public/translation/`, and Pocket TTS (Spanish model, tokenizer, `alba` voice) plus the phonon-tts `.wasm` builds into `public/voice/` (all git-ignored). Each translation model is also checked unpacked against Mozilla's registry hash. Add `-- --from <dir>` to copy TinyASR from a local checkout of the pinned commit instead.
 - `npm run dev`: dev server at http://localhost:5173 with the cross-origin isolation headers.
 - `npm test`: unit tests, plus end-to-end recognition on the real files when they are present and `espeak-ng` and `ffmpeg` are installed.
 - CAM++ check against the Python reference (part of `npm test`, skipped without the Python tools): `python3 -m venv .venv-ref && .venv-ref/bin/pip install -r scripts/requirements-reference.txt`, then `VERVOZ_PYTHON=.venv-ref/bin/python npm test`.
 - Translation speed test: `npm run dev`, then http://localhost:5173/translate-test.html.
+- Voice test: `npm run dev`, then http://localhost:5173/voice-test.html (headphones).
 - `npm run typecheck`, `npm run build`, `npm run preview`: production build in `dist/`, served with the production CSP at http://localhost:4173.

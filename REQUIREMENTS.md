@@ -151,9 +151,24 @@ The owner decided on 2027-01-01 to add on-device caption translation with Bergam
 
 Translation build order (decided 2027-01-01; stop after each): 1. speed test page, 2. model list and downloads, 3. finished sentences to the worker, 4. interface, 5. "Prepare languages" and offline. *(Step 1 built 2027-01-01 and tried by the owner in Firefox 162. Step 2 built 2027-01-01. Step 3 built 2027-01-01 with a temporary preview switch; results in `TRANSLATION.md`.)*
 
+## Spoken translation (voice)
+
+The owner decided on 2027-01-01 to read translated captions aloud on the device, following `VOICE.md`. Its decisions are D35 to D40 (renumbered there from D22 and D23, which clashed with the level gate IDs above), and the owner accepted its other proposals as starting defaults.
+
+| ID | Requirement |
+| --- | --- |
+| D35 | For now, translations are spoken in a voice made from a recorded voice sample: the owner's recorded voice is the default (was VOICE.md D22). |
+| D36 | The model's own voices stay available as an option (was VOICE.md D23). |
+| D37 | Pocket TTS, running in the browser with `phonon-tts` pinned at exactly 0.10.2. |
+| D38 | Spanish, English and Portuguese only. |
+| D39 | One person listens, with headphones, at the laptop running Vervoz. |
+| D40 | Generated speech is audio: it is never saved, exported or logged, and the app has no recorder. The owner's recording never goes into the app, the repository or the hosting. `lola` and `rafael` are for local testing only. |
+
+Voice build order (decided 2027-01-01; stop after each): 1. voice test page, 2. recorded voice, 3. model list and downloads, 4. finished translations to the voice, 5. interface, 6. one hour with the internet off. *(Step 1 built 2027-01-01; results in `VOICE.md`. Waiting for the owner to listen and run it.)*
+
 ## Not in stage 1
 
-Fine-tuning (decided). Translation is in stage 1 (decided 2027-01-01, D31). Also proposed as out of scope: event word lists, a separate operator screen, live corrections, captions over slides, captions on phones, saved transcripts, captions for online videos, and mid-talk language switching.
+Fine-tuning (decided). Translation is in stage 1 (decided 2027-01-01, D31), and so is its spoken voice (D35). Also proposed as out of scope: event word lists, a separate operator screen, live corrections, captions over slides, captions on phones, saved transcripts, captions for online videos, and mid-talk language switching.
 
 ## Build order (decided, D18)
 
