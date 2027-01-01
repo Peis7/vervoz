@@ -55,3 +55,9 @@ export function route(from: string, to: string): Direction[] | null {
 }
 
 export const packageBytes = (d: Direction): number => d.files.reduce((n, f) => n + f.bytes, 0);
+
+/** Everything that can be downloaded: the engine (needed by every pair) and each direction. */
+export const PACKAGES: readonly { id: string; files: { name: string }[] }[] = [
+  { id: 'engine', files: [{ name: ENGINE_FILE }] },
+  ...DIRECTIONS,
+];

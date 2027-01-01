@@ -1,4 +1,5 @@
-// Translation speed test (TRANSLATION.md build step 1). It loads es-en and en-pt in the translation worker,
+// Translation speed test (TRANSLATION.md build step 1), and the downloads of step 2. The speed test downloads es-en
+// and en-pt if they are not saved yet, loads them from the saved files in the translation worker,
 // translates 20 fixed Spanish sentences to English and to Portuguese (through English), and shows the times and the
 // memory used. Live captions can run at the same time, with the app's own worklet and TinyASR worker, to see whether
 // they slow down. Caption text stays on this page only while it is shown: it is never sent to the translator, copied
@@ -8,6 +9,9 @@ import { openMic, type Mic } from '../../audio/capture';
 import { applyEvents, emptyCaptions, wordsToText, type CaptionState } from '../../captions/caption-state';
 import { APP_LANG_NAMES, APP_LANGS, useI18n, type AppLang, type MessageKey } from '../../i18n';
 import type { FromWorker, ToWorker } from '../../tinyasr/protocol';
+import { createDownloadManager } from '../browser-downloads';
+import { DownloadsPanel } from '../DownloadsPanel';
+import type { DownloadManager, DownloadStatus } from '../downloads';
 import type { FromTranslation, LoadTiming, ToTranslation } from '../protocol';
 import { SPANISH_SENTENCES, type SentenceNote } from './sentences';
 import { meanBetween, median, type TimedSample } from './stats';
@@ -21,7 +25,7 @@ const NOTE_KEYS: Record<SentenceNote, MessageKey> = {
   noAccents: 'ttest.noteNoAccents',
 };
 
-type Phase = 'idle' | 'engine' | 'models' | 'ready' | 'running' | 'error';
+type Phase = 'idle' | 'download' | 'engine' | 'models' | 'ready' | 'running' | 'error';
 type AsrPhase = 'off' | 'loading' | 'ready' | 'listening';
 
 interface PairStats {
@@ -80,6 +84,15 @@ export function TestPage() {
   const droppedSamples = useRef<TimedSample[]>([]);
   const asrOn = useRef(false);
 
+  const [dl, setDl] = useState<DownloadStatus | null>(null);
+  const managerRef = useRef<DownloadManager | null>(null);
+  if (!managerRef.current) managerRef.current = createDownloadManager(`${import.meta.env.BASE_URL}translation/`, setDl);
+  const manager = managerRef.current;
+  useEffect(() => {
+    // The browser may have deleted saved files since the last visit.
+    void manager.refresh();
+  }, [manager]);
+
   useEffect(
     () => () => {
       workerRef.current?.terminate();
@@ -93,8 +106,16 @@ export function TestPage() {
 
   const post = (m: ToTranslation) => workerRef.current?.postMessage(m);
 
-  const loadModels = () => {
+  const loadModels = async () => {
     setProblem(null);
+    setPhase('download');
+    // Only what is missing is downloaded; with everything saved this needs no network.
+    await manager.want(PT_ROUTE);
+    const st = manager.status();
+    if (!['engine', ...PT_ROUTE].every((id) => st.packages[id].kind === 'saved')) {
+      setPhase('idle');
+      return;
+    }
     setPhase('engine');
     warmed.current.clear();
     workerRef.current?.terminate();
@@ -137,6 +158,8 @@ export function TestPage() {
           } else {
             setProblem({ key: `error.${m.kind}` as MessageKey, vars: { file: m.file ?? '' } });
             setPhase('error');
+            // A saved file that failed its check was deleted by the worker: show it as missing again.
+            void manager.refresh();
           }
           break;
       }
@@ -145,7 +168,7 @@ export function TestPage() {
       setProblem({ key: 'ttest.errorEngine', vars: { detail: 'worker' } });
       setPhase('error');
     };
-    post({ type: 'init', baseUrl: `${import.meta.env.BASE_URL}translation/` });
+    post({ type: 'init' });
   };
 
   const translate = (text: string, route: string[]) =>
@@ -334,7 +357,7 @@ export function TestPage() {
       t('ttest.browser', { ua: navigator.userAgent, cores: navigator.hardwareConcurrency || 0 }),
       '',
       ...Object.entries(timings).map(
-        ([k, v]) => `${k === 'engine' ? t('ttest.engine') : k}: ${t('ttest.colDownload')} ${fmtMs(v.fetchMs)} ms, ${t('ttest.colBuild')} ${fmtMs(v.buildMs)} ms, ${(v.bytes / MB).toFixed(1)} MB`,
+        ([k, v]) => `${k === 'engine' ? t('ttest.engine') : k}: ${t('ttest.colDownload')} ${fmtMs(v.readMs)} ms, ${t('ttest.colBuild')} ${fmtMs(v.buildMs)} ms, ${(v.bytes / MB).toFixed(1)} MB`,
       ),
       heapMiB !== null ? t('ttest.engineMemory', { mb: Math.round(heapMiB) }) : '',
       typeof pageMemory === 'number' ? t('ttest.pageMemory', { mb: Math.round(pageMemory) }) : '',
@@ -379,7 +402,7 @@ export function TestPage() {
     }
   };
 
-  const busy = phase === 'engine' || phase === 'models' || phase === 'running';
+  const busy = phase === 'download' || phase === 'engine' || phase === 'models' || phase === 'running';
   const captionText = wordsToText(captions.committed.slice(-24));
 
   return (
@@ -408,12 +431,15 @@ export function TestPage() {
           </p>
         )}
 
+        <DownloadsPanel manager={manager} status={dl} />
+
         <section aria-labelledby="tt-load">
           <h2 id="tt-load">{t('ttest.loadTitle')}</h2>
-          <button type="button" className="primary" onClick={loadModels} disabled={busy}>
+          <button type="button" className="primary" onClick={() => void loadModels()} disabled={busy}>
             {t('ttest.load')}
           </button>
           <p role="status">
+            {phase === 'download' && t('ttest.downloading')}
             {phase === 'engine' && t('ttest.loadingEngine')}
             {phase === 'models' &&
               t('ttest.loading', { loaded: (progress.loaded / MB).toFixed(1), total: (progress.total / MB).toFixed(1) })}
@@ -433,7 +459,7 @@ export function TestPage() {
                   <tr key={k}>
                     <th scope="row">{k === 'engine' ? t('ttest.engine') : k}</th>
                     <td>{(v.bytes / MB).toFixed(1)} MB</td>
-                    <td>{t('ttest.ms', { ms: fmtMs(v.fetchMs) })}</td>
+                    <td>{t('ttest.ms', { ms: fmtMs(v.readMs) })}</td>
                     <td>{t('ttest.ms', { ms: fmtMs(v.buildMs) })}</td>
                   </tr>
                 ))}

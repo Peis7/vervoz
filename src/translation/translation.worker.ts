@@ -1,7 +1,9 @@
-// Translation worker: downloads and checks the Bergamot engine and the packages of the current language pair, then
-// translates text sent by the page. It runs apart from TinyASR and CAM++ (T60). Text stays in this worker's memory
+// Translation worker: reads the Bergamot engine and the packages of the current language pair from the files saved on
+// this device (the page downloads them, see downloads.ts), checks each fingerprint again, and translates text sent by
+// the page. It never uses the network, so it works with the internet off. It runs apart from TinyASR and CAM++ (T60). Text stays in this worker's memory
 // only while it is translated; it is never stored, sent or logged, and error reports never include it (T64).
-import { FileError, fetchApproved } from '../tinyasr/integrity';
+import { FileError } from '../tinyasr/integrity';
+import { CacheFileStore, readChecked } from './file-store';
 import { BergamotEngine, type DirectionFiles } from './bergamot';
 import { DIRECTIONS, ENGINE_FILE, TRANSLATION_FILES, type Direction } from './manifest';
 import type { FromTranslation, LoadTiming, ToTranslation } from './protocol';
@@ -9,26 +11,29 @@ import type { FromTranslation, LoadTiming, ToTranslation } from './protocol';
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 const post = (m: FromTranslation) => ctx.postMessage(m);
 
-let baseUrl = '';
+const store = new CacheFileStore();
 let engine: BergamotEngine | null = null;
 let route: string[] = [];
 /** Waiting translations. Each runs in its own task, so a `cancel` can arrive in between. */
 let queue: { id: number; text: string; route?: string[] }[] = [];
 let pumping = false;
 
-const fetchFile = (name: string, onProgress?: (loaded: number) => void) =>
-  fetchApproved(baseUrl, name, onProgress && ((l) => onProgress(l)), fetch, TRANSLATION_FILES);
+/** Reads a saved file; `onProgress` gets its size once it is read and checked. */
+const readFile = async (name: string, onProgress?: (loaded: number) => void) => {
+  const bytes = await readChecked(store, name, TRANSLATION_FILES);
+  onProgress?.(TRANSLATION_FILES[name].bytes);
+  return bytes;
+};
 
-async function init(url: string): Promise<void> {
-  baseUrl = url;
+async function init(): Promise<void> {
   const t0 = performance.now();
-  const wasm = await fetchFile(ENGINE_FILE);
+  const wasm = await readFile(ENGINE_FILE);
   const t1 = performance.now();
   engine = await BergamotEngine.create(wasm);
-  post({ type: 'ready', engine: { fetchMs: t1 - t0, buildMs: performance.now() - t1, bytes: wasm.byteLength } });
+  post({ type: 'ready', engine: { readMs: t1 - t0, buildMs: performance.now() - t1, bytes: TRANSLATION_FILES[ENGINE_FILE].bytes } });
 }
 
-async function fetchDirection(d: Direction, onProgress: (loaded: number) => void): Promise<DirectionFiles> {
+async function readDirection(d: Direction, onProgress: (loaded: number) => void): Promise<DirectionFiles> {
   const loaded: Record<string, number> = {};
   const progress = (name: string) => (l: number) => {
     loaded[name] = l;
@@ -37,7 +42,7 @@ async function fetchDirection(d: Direction, onProgress: (loaded: number) => void
   const get = (role: string) => {
     const f = d.files.find((x) => x.role === role);
     if (!f) throw new Error(`${d.id}: no ${role} file`);
-    return fetchFile(f.name, progress(f.name));
+    return readFile(f.name, progress(f.name));
   };
   const hasPair = d.files.some((f) => f.role === 'srcvocab');
   const [model, lex, ...vocabs] = await Promise.all([
@@ -68,11 +73,11 @@ async function load(wanted: string[]): Promise<void> {
   // One direction at a time: peak memory stays at one package of unpacked bytes.
   for (const d of missing) {
     const t0 = performance.now();
-    const files = await fetchDirection(d, progress(d.id));
+    const files = await readDirection(d, progress(d.id));
     const t1 = performance.now();
     eng.load(d.id, files);
     timings[d.id] = {
-      fetchMs: t1 - t0,
+      readMs: t1 - t0,
       buildMs: performance.now() - t1,
       bytes: d.files.reduce((n, f) => n + f.bytes, 0),
     };
@@ -108,7 +113,7 @@ ctx.onmessage = (ev: MessageEvent<ToTranslation>) => {
   const m = ev.data;
   switch (m.type) {
     case 'init':
-      init(m.baseUrl).catch(reportError);
+      init().catch(reportError);
       break;
     case 'load':
       load(m.route).catch(reportError);

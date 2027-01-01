@@ -197,3 +197,10 @@ button.link { background: none; border: none; padding: 0; min-height: 0; color: 
   display: block;
   opacity: 0.75;
 }
+.downloads progress {
+  width: 100%;
+  max-width: 30rem;
+}
+.downloads .controls {
+  justify-content: flex-start;
+}

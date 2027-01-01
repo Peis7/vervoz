@@ -10,7 +10,7 @@ export interface ApprovedEntry {
 export const APPROVED_FILES: Record<ApprovedName, ApprovedEntry> = approved.files;
 
 /** Why a file could not be used. Each kind has its own message in the translation files. */
-export type FileErrorKind = 'integrity' | 'network' | 'http' | 'unapproved';
+export type FileErrorKind = 'integrity' | 'network' | 'http' | 'unapproved' | 'missing';
 
 export class FileError extends Error {
   constructor(

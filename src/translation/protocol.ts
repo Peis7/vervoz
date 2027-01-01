@@ -1,7 +1,8 @@
 import type { FileErrorKind } from '../tinyasr/integrity';
 
 export type ToTranslation =
-  | { type: 'init'; baseUrl: string }
+  /** Reads the saved engine file. Files are read only from this device's saved files, never downloaded here. */
+  | { type: 'init' }
   /**
    * Keep loaded exactly the directions of this route (one, or two through English), in order. Directions not in it
    * are freed (T62).
@@ -14,8 +15,8 @@ export type ToTranslation =
   | { type: 'memory' };
 
 export interface LoadTiming {
-  /** Download, fingerprint check and unpacking. */
-  fetchMs: number;
+  /** Reading the saved files, checking their fingerprints again and unpacking. */
+  readMs: number;
   /** Building the engine object from the unpacked bytes. */
   buildMs: number;
   bytes: number;

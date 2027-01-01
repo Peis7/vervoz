@@ -179,7 +179,7 @@ One manifest entry, with real values:
 ## Build order
 
 1. **Engine test page.** Load `es-en` and `en-pt` in Chrome, translate 20 real caption sentences, and record time and memory with TinyASR running. **Show the owner these numbers before going on.** *(Built 2027-01-01 as `translate-test.html`; measured in Node and Firefox, see "Step 1 results". Waiting for the owner's Chrome and Edge results.)*
-2. **Model list and downloads**, with the checks and failure cases.
+2. **Model list and downloads**, with the checks and failure cases. *(Built 2027-01-01: `src/translation/downloads.ts`, tried on the test page. See "Step 2 results". Waiting for the owner.)*
 3. **Sentences and worker**, connected to live captions.
 4. **Interface**: language list, two areas, small-screen rule.
 5. **Offline and "Prepare languages".**
@@ -230,16 +230,27 @@ Measured on the development machine, which was short of memory and had other pro
   | Node 18 | 57–66 ms / – | 117 ms / 309 ms |
   | Firefox 162 headless, production build | 82–105 ms / 214–391 ms | 167–196 ms / 455–598 ms |
   | Firefox 162 headless, dev server | 45–47 ms / 112–138 ms | 78–85 ms / 216–252 ms |
+| **Owner's machine**, Firefox 162, 8 threads, captions on, 10× the sentences | 27 ms / 87 ms | 50 ms / 161 ms |
 
 - **Loading:** engine 55–85 ms to download and check plus 100–170 ms to start; each package 0.5–1.4 s to download (from the local server), check and unpack, plus 110–230 ms to build.
 - **Memory: about 1 GB.** The engine's memory is 16 MB at start and 93 MB with both models loaded, but it grows by about 460 MB the first time each model translates: 981 MB after one sentence through both. It never shrinks. The Marian settings `workspace`, `max-length-break` and `alignment` did not change this. The operating system counted about 700 MB really used (Node). This is the largest risk for an ordinary laptop, with TinyASR and CAM++ also loaded.
 - **The page did not freeze**: its longest pause during a run was 21–36 ms, because translation runs in its own worker.
-- **Captions at the same time: not measured.** The machine had too little free memory to run TinyASR and Bergamot together safely. The test page measures it (recognition time before and during the test, and sound skipped).
+- **Captions at the same time** (owner's run, Firefox 162, 8 threads, 10× the sentences): no sound was skipped and the page's longest freeze was 22 ms. Recognition took 35% of the speech's length before the test and 12% during it. That doesn't mean translation sped captions up: the 20 s before the test included the start of captions, and recognition time depends on how much speech arrives. Recognition kept up. Chrome and Edge are not measured yet, and neither is the whole page's memory (Firefox cannot measure it).
 - **Checks:** an altered `vocab` file was refused in the browser with the translated message; an altered file in `public/translation/` was replaced by `npm run fetch-models`; each unpacked model matched the registry's `uncompressedHash`. Network: only the app's own address was contacted. Storage: 0 bytes used, nothing in localStorage, sessionStorage, IndexedDB or the Cache API.
 - **Quality notes, for a native reader to judge** (the full output is on the test page):
   - Recognition mistakes go through: "Sin en bargo" became "Without a swept", "Haber, déjenme ver" became "There, let me see", and the filler "eh bueno" became "I'm good". Missing accents did no harm.
   - The Portuguese is partly European, not Brazilian (T73): "miúdos", "peço-lhe", "até à próxima", "irá distribuí-los".
   - Through English, some words change meaning: "parlantes" (loudspeakers) became "oradores" (speakers, as in people).
+
+### Step 2 results (2027-01-01)
+
+- **Where files are saved:** the browser's Cache API, cache `vervoz-translation-v1`, readable from the page and from the translation worker. Each entry's key is the file name plus its SHA-256, so a new version never overwrites the old one in place; files no longer on the approved list are removed after a download finishes. Only approved model and engine files are saved, never caption text or sound. (This is the first thing Vervoz saves on the device; TinyASR still downloads at every start until the main build step 2.)
+- **The worker reads only saved files:** it checks every fingerprint again, then unpacks. A saved file that fails is deleted, refused with the usual message, and shown as "Download" again. It never uses the network.
+- **Tested in Node** (15 tests on small made-up packages): only missing directions are downloaded; progress counts bytes across the whole choice; retries after 2, 5 and 15 s keep finished files; a wrong fingerprint is downloaded once more and refused the second time; not enough space saves nothing and says how much is needed; no internet downloads nothing and keeps saved pairs usable; cancelling removes the unfinished package; changing the target mid-download cancels only what the new choice does not need; two tabs download a package once (Web Locks); files the browser deleted are noticed at start, and only those are offered again.
+- **Tested in Firefox 162** (headless, production build): es→en offered 31.4 MB (engine + es-en); then es→pt offered only 25.9 MB (en-pt), and only en-pt was requested; cancel removed it; pt→es offered 51.0 MB; en→pt showed "Ready" from the saved en-pt. With the model files gone from the server, the speed test loaded and translated from saved files with no translation requests. A saved `lex` file altered on the device was refused, deleted, and offered again at 2.5 MB. Stopping the server at 90% showed "trying again in 2 s", then 5 s; after it came back the download finished without downloading the finished files again. Storage held only the one cache (55 MB); localStorage, sessionStorage and IndexedDB stayed empty.
+- **Found:** Firefox answers `navigator.storage.persist()` by asking the user, so the promise can stay pending. Downloads ask for it but never wait for the answer. In headless Firefox it stayed "not persisted".
+- **Not tested:** Chrome and Edge; a real internet outage (the test stopped the local server); a full disk (space is only compared with `navigator.storage.estimate()`); two real tabs at once (the lock is tested in Node); and the check of added packages' space when the choice changes mid-download (space is checked when a download starts).
+- **Still for later steps:** remembering which pairs the user kept, so removing a pair deletes only directions no kept pair needs (`directionsToDelete` is written and tested; the test page removes one package at a time). Downloads start from the test page's button, not yet from the translation switch (step 4).
 
 ### SHA-256 of the first four packages
 

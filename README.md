@@ -48,6 +48,8 @@ Security Policy at http://localhost:4173.
   memory, is never saved, sent or logged, and is erased by **End event**, by deleting the voice, by turning the switch
   off, or by closing the page. Other voices are compared once per 1.5 s window and nothing is kept. The page only
   receives speaker numbers and scores.
+- Translation files (the engine and the language packages) are saved in the browser's Cache API after their
+  fingerprints match, and checked again each time they are read. Nothing else is saved there: no captions, no sound.
 - The Privacy page in the app explains this in Spanish, English and Portuguese.
 
 ## What a host must do

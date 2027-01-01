@@ -73,6 +73,8 @@ See `TRANSLATION.md`. The approved list is `src/translation/approved-files.json`
 - **The engine's memory grows to about 1 GB** with two models, about 460 MB the first time each model translates, and it never shrinks. Loading the models alone takes under 100 MB. The Marian settings tried did not change it. Free memory by ending the worker, not by `.delete()`.
 - **The first translation after loading a model is slow** (400–700 ms); later ones take tens of milliseconds. Do not judge speed from the first sentence.
 - **Pass the checked engine bytes in (`wasmBinary`).** Then the glue fetches nothing. Never load it from a CDN, although the package README shows that.
+- **Saved translation files are in the Cache API** (`vervoz-translation-v1`), keyed by name and SHA-256. The worker reads only saved files and checks them again (`readChecked`); the page downloads them (`DownloadManager`). Never save anything else there.
+- **Never wait for `navigator.storage.persist()`.** Firefox asks the user, and the promise may not settle.
 - **Every `ResponseOptions` field must be present** (`alignment`, `html`, `qualityScores`), or the call throws.
 - **A page that imports anything from a file that imports `onnxruntime-web` pulls the runtime and a copy of its `.wasm` into the page bundle**, even if it only uses a small helper. Keep such helpers in files without that import (`src/speaker/vectors.ts`), and check `dist/assets` after a build: it should hold no `.wasm`.
 
