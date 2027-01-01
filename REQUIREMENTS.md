@@ -149,7 +149,7 @@ The owner decided on 2027-01-01 to add on-device caption translation with Bergam
 | D33 | With translation on, show the original and the translation. On a small screen, show only the translation. |
 | D34 | Start with Spanish, English and Portuguese only. |
 
-Translation build order (decided 2027-01-01; stop after each): 1. speed test page, 2. model list and downloads, 3. finished sentences to the worker, 4. interface, 5. "Prepare languages" and offline. *(Step 1 built 2027-01-01 and tried by the owner in Firefox 162. Step 2 built 2027-01-01; results in `TRANSLATION.md`.)*
+Translation build order (decided 2027-01-01; stop after each): 1. speed test page, 2. model list and downloads, 3. finished sentences to the worker, 4. interface, 5. "Prepare languages" and offline. *(Step 1 built 2027-01-01 and tried by the owner in Firefox 162. Step 2 built 2027-01-01. Step 3 built 2027-01-01 with a temporary preview switch; results in `TRANSLATION.md`.)*
 
 ## Not in stage 1
 

@@ -201,5 +201,15 @@
   "translation.remove": "Remover",
   "translation.removeNamed": "Remover {name}",
   "ttest.downloading": "Baixando o que falta…",
-  "error.missing": "O arquivo {file} não está salvo neste dispositivo."
+  "error.missing": "O arquivo {file} não está salvo neste dispositivo.",
+  "translation.switch": "Tradução (prévia)",
+  "translation.phase.loading": "Iniciando a tradução…",
+  "translation.phase.ready": "Traduzindo as frases concluídas",
+  "translation.phase.sameLanguage": "Já está em {lang}",
+  "translation.phase.failed": "A tradução está desligada. As legendas continuam.",
+  "translation.phase.crashed": "A tradução parou por um erro. As legendas continuam.",
+  "translation.notTranslated": "Não traduzido",
+  "translation.translating": "Traduzindo…",
+  "translation.areaLabel": "Tradução: {lang}",
+  "translation.automatic": "Tradução automática"
 }

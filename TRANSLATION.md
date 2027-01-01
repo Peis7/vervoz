@@ -180,7 +180,7 @@ One manifest entry, with real values:
 
 1. **Engine test page.** Load `es-en` and `en-pt` in Chrome, translate 20 real caption sentences, and record time and memory with TinyASR running. **Show the owner these numbers before going on.** *(Built 2027-01-01 as `translate-test.html`; measured in Node and Firefox, see "Step 1 results". Waiting for the owner's Chrome and Edge results.)*
 2. **Model list and downloads**, with the checks and failure cases. *(Built 2027-01-01: `src/translation/downloads.ts`, tried on the test page. See "Step 2 results". Waiting for the owner.)*
-3. **Sentences and worker**, connected to live captions.
+3. **Sentences and worker**, connected to live captions. *(Built 2027-01-01 with a temporary "Translation (preview)" switch and one translation line; see "Step 3 results". Waiting for the owner.)*
 4. **Interface**: language list, two areas, small-screen rule.
 5. **Offline and "Prepare languages".**
 6. **Trial** with people who read only the translation.
@@ -251,6 +251,21 @@ Measured on the development machine, which was short of memory and had other pro
 - **Found:** Firefox answers `navigator.storage.persist()` by asking the user, so the promise can stay pending. Downloads ask for it but never wait for the answer. In headless Firefox it stayed "not persisted".
 - **Not tested:** Chrome and Edge; a real internet outage (the test stopped the local server); a full disk (space is only compared with `navigator.storage.estimate()`); two real tabs at once (the lock is tested in Node); and the check of added packages' space when the choice changes mid-download (space is checked when a download starts).
 - **Still for later steps:** remembering which pairs the user kept, so removing a pair deletes only directions no kept pair needs (`directionsToDelete` is written and tested; the test page removes one package at a time). Downloads start from the test page's button, not yet from the translation switch (step 4).
+
+### Step 3 results (2027-01-01)
+
+- **Sentences** (`src/translation/sentences.ts`): committed words only. A sentence ends at `eou`, at a committed word ending in `. ? ! …`, where the settled speaker name changes, or after 25 words, cut at the longest pause between word starts (keeping at least 8 words in the first part). Line breaks are skipped; a `replace` event drops the unfinished words (Vervoz does not load the paragraph model, so it does not happen today, and T54's re-translation is not built).
+- **Live translation** (`src/translation/live.ts`): sentences are numbered and keep their text, translation, place in the captions and route together. One is in the worker at a time, so waiting ones can be skipped: past 10 s of waiting speech the oldest are marked "Not translated" (T57). Symbols only are not sent (T55). A new target restarts the worker and forgets waiting sentences; earlier translations are not shown under the new target (T56, T62). A crash restarts the worker once; a second one turns translation off with a message, and captions continue (T63). A missing or refused file stops translation without a restart and shows the file as missing again. A translation for a sentence no longer kept (40 are kept) or cleared is dropped (T52).
+- **Captions never wait:** the page hands events to translation after it has updated the captions; the work there is a few comparisons and one message.
+- **Tested in Node:** 14 tests for the sentence rules and the live rules, with a fake worker.
+- **Tested in the app, Firefox 162 headless, production build**, with espeak Spanish through a fake microphone:
+  - Turning translation on downloaded es→en (the engine and three files) and was ready in under a second from the local server.
+  - "Mi hermano trajo quince cajas…" and "Nos vemos el próximo jueves." showed as "My brother brought five boxes of fruit to sell. See you next Thursday." ("cinco" was a recognition mistake on synthetic speech.) Engine time: 239 ms for the first sentence, 16 ms for the next.
+  - Switching to Portuguese downloaded only en→pt, and the line then showed only Portuguese: "O meu irmão trouxe cinco caixas de fruta para vender."
+  - Time from a caption event to the caption on screen: median 0.58–0.68 ms and at most 0.96–2.4 ms with translation off; median 0.66–0.76 ms and at most 1.1–1.3 ms with it on. No delay was added.
+  - "Clear captions" cleared the translations. Only the app's own address was contacted; storage held only the translation cache (55 MB); localStorage, sessionStorage and IndexedDB stayed empty.
+- **Not tested in a browser:** speaker names on translated sentences (needs enrolled voices; the rule is unit-tested), a worker crash, the 10 s skip under real load, a caption language change mid-event, and Chrome or Edge.
+- **Not built yet (step 4):** the real interface, remembering the switch and target (T16), two areas, the small-screen rule, the "Translating…" sign on small screens, and screen reader announcements for translations (the preview line is not announced).
 
 ### SHA-256 of the first four packages
 

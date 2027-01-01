@@ -201,5 +201,15 @@
   "translation.remove": "Eliminar",
   "translation.removeNamed": "Eliminar {name}",
   "ttest.downloading": "Descargando lo que falta…",
-  "error.missing": "El archivo {file} no está guardado en este dispositivo."
+  "error.missing": "El archivo {file} no está guardado en este dispositivo.",
+  "translation.switch": "Traducción (vista previa)",
+  "translation.phase.loading": "Iniciando la traducción…",
+  "translation.phase.ready": "Traduciendo las frases terminadas",
+  "translation.phase.sameLanguage": "Ya está en {lang}",
+  "translation.phase.failed": "La traducción está apagada. Los subtítulos continúan.",
+  "translation.phase.crashed": "La traducción se detuvo por un error. Los subtítulos continúan.",
+  "translation.notTranslated": "Sin traducir",
+  "translation.translating": "Traduciendo…",
+  "translation.areaLabel": "Traducción: {lang}",
+  "translation.automatic": "Traducción automática"
 }

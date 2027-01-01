@@ -201,5 +201,15 @@
   "translation.remove": "Remove",
   "translation.removeNamed": "Remove {name}",
   "ttest.downloading": "Downloading what is missing…",
-  "error.missing": "The file {file} is not saved on this device."
+  "error.missing": "The file {file} is not saved on this device.",
+  "translation.switch": "Translation (preview)",
+  "translation.phase.loading": "Starting translation…",
+  "translation.phase.ready": "Translating finished sentences",
+  "translation.phase.sameLanguage": "Already in {lang}",
+  "translation.phase.failed": "Translation is off. Captions continue.",
+  "translation.phase.crashed": "Translation stopped after an error. Captions continue.",
+  "translation.notTranslated": "Not translated",
+  "translation.translating": "Translating…",
+  "translation.areaLabel": "Translation: {lang}",
+  "translation.automatic": "Automatic translation"
 }

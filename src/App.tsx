@@ -9,6 +9,8 @@ import { toTurns, type Turn, type TurnWord } from './captions/turns';
 import { applyEvents, emptyCaptions, wordsToText, type CaptionState } from './captions/caption-state';
 import { APP_LANG_NAMES, APP_LANGS, useI18n, type AppLang, type MessageKey } from './i18n';
 import { CAPTION_LANGS, type CaptionLang, type FromWorker, type ToWorker } from './tinyasr/protocol';
+import { TranslationControl, TranslationLine } from './translation/TranslationPreview';
+import { useLiveTranslation, type LiveTranslation } from './translation/useLiveTranslation';
 
 type Phase = 'loading' | 'ready' | 'starting' | 'listening' | 'error';
 
@@ -84,6 +86,10 @@ export default function App() {
   const captionLangRef = useRef<CaptionLang>('es');
   const phaseRef = useRef<Phase>('loading');
   phaseRef.current = phase;
+  // Translation gets caption events after the captions are updated, and never holds them up.
+  const translation = useLiveTranslation(captionLang);
+  const translationRef = useRef<LiveTranslation>(translation);
+  translationRef.current = translation;
 
   // Worker messages
   useEffect(() => {
@@ -120,6 +126,7 @@ export default function App() {
             if (next.announce) setAnnouncement(next.announce);
             return next;
           });
+          translationRef.current.feed(m.events);
           break;
         }
         case 'speed':
@@ -129,6 +136,7 @@ export default function App() {
           setDroppedSec((s) => s + m.seconds);
           break;
         case 'stopped':
+          translationRef.current.flush();
           break;
         case 'error': {
           const fatal = phaseRef.current === 'loading';
@@ -333,7 +341,14 @@ export default function App() {
   const clear = () => {
     setCaptions(emptyCaptions);
     setAnnouncement('');
+    translation.clear();
   };
+
+  // Settled speaker names can end a sentence waiting for translation.
+  const relabelTranslation = translation.relabel;
+  useEffect(() => {
+    relabelTranslation(captions.committed);
+  }, [captions.committed, relabelTranslation]);
 
   const listening = phase === 'listening';
   const busy = phase === 'loading' || phase === 'starting' || phase === 'error';
@@ -440,6 +455,7 @@ export default function App() {
           onEnrolling={onEnrolling}
           onVoices={onSpeakerVoices}
         />
+        <TranslationControl tr={translation} spoken={captionLang} />
       </div>
 
       <div className="status-row">
@@ -497,6 +513,11 @@ export default function App() {
           )}
         </p>
         </div>
+        <TranslationLine
+          tr={translation}
+          committed={captions.committed}
+          nameOf={(w) => (namesOn ? labelText(w.speaker) : '')}
+        />
       </main>
       {/* Screen readers hear whole committed phrases, never each partial word. */}
       <div className="sr-only" aria-live="polite" lang={captionLang}>
