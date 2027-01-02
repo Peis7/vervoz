@@ -169,7 +169,7 @@ The public voice file is the biggest risk in this design. A speaker who is not c
 Do the Bergamot speed test first. If translation is too slow, this step has to wait.
 
 1. **Voice test page.** Load Pocket TTS Spanish with `phonon-tts` and the `alba` voice, which needs no recording. Speak 10 sentences, including numbers written out. Our test already showed that it runs, so the question now is **the owner's own laptop**: time to first sound, speed and memory, alone and then with TinyASR, CAM++ and Bergamot. **Show the owner these numbers and let them listen before going on.** *(Built 2027-01-01: `voice-test.html`; see "Step 1 results". Waiting for the owner.)*
-2. **Recorded voice.** The owner records and exports it. Compare it with the model voice in all three languages. *(Prepared 2027-01-01: see "Step 2 status". Waiting for the owner's recording, export and confirmation of the speaker's written permission.)*
+2. **Recorded voice.** The owner records and exports it. Compare it with the model voice in all three languages. *(Prepared 2027-01-01: see "Step 2 status". On 2027-01-01 the owner chose to test without a recorded voice for now: `alba` is used until a recording, its export and the speaker's written permission exist. D35 still stands: the recorded voice becomes the default when it is added.)*
 3. **Model list and downloads.**
 4. **Connect to finished translations**, with the queue and skipping.
 5. **Interface and settings.**

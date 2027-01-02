@@ -164,7 +164,7 @@ The owner decided on 2027-01-01 to read translated captions aloud on the device,
 | D39 | One person listens, with headphones, at the laptop running Vervoz. |
 | D40 | Generated speech is audio: it is never saved, exported or logged, and the app has no recorder. The owner's recording never goes into the app, the repository or the hosting. `lola` and `rafael` are for local testing only. |
 
-Voice build order (decided 2027-01-01; stop after each): 1. voice test page, 2. recorded voice, 3. model list and downloads, 4. finished translations to the voice, 5. interface, 6. one hour with the internet off. *(Step 1 built 2027-01-01; results in `VOICE.md`. Step 2 prepared 2027-01-01; waiting for the owner's recording and the speaker's written permission.)*
+Voice build order (decided 2027-01-01; stop after each): 1. voice test page, 2. recorded voice, 3. model list and downloads, 4. finished translations to the voice, 5. interface, 6. one hour with the internet off. *(Step 1 built 2027-01-01; results in `VOICE.md`. Step 2 prepared 2027-01-01; the owner chose to test with the model voice `alba` for now, without a recording.)*
 
 ## Not in stage 1
 
