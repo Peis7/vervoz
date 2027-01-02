@@ -90,6 +90,8 @@ See `VOICE.md`. The approved list is `src/voice/approved-files.json`; the engine
 - **The engine's memory** is about 400 MB of WebAssembly with one language and one voice. Loading briefly holds the 219 MB model about three times. End the worker (`dispose()`) to free it.
 - **The engine stops with "unreachable" in Node 18**; it is tested in the browser only.
 - **Saved voice files are in their own cache** (`vervoz-voice-v1`, via `voiceStore()`), never in translation's: `prune` removes whatever is not on the store's own list. Downloads reuse `DownloadManager` with the voice's `DownloadParts`; the engine reads only saved files through `readSavedVoiceFile`, which checks them again.
+- **Numbers go to the voice as words** (`forVoice` in `src/voice/numbers.ts`); the screen keeps digits. It returns null when a number could be read two ways, and the sentence is then skipped and marked, never guessed. Add a test in `tests/voice-numbers.test.ts` for every rule you change.
+- **The voice reads translations after they are on screen** (`useLiveVoice`), one sentence at a time through `VoiceQueue`. It must never be fed from the caption path or make it wait.
 - **The production CSP allows `blob:` in `connect-src`** for the voice. Do not add any other origin.
 - **A voice file works only with the model version that made it (V3).** Export English voices with `--language english_2026-10`, never the `english` alias. Never ask the owner for a Hugging Face password or token, and never put a recording in the project.
 

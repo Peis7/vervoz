@@ -11,6 +11,8 @@ import { APP_LANG_NAMES, APP_LANGS, useI18n, type AppLang, type MessageKey } fro
 import { CAPTION_LANGS, type CaptionLang, type FromWorker, type ToWorker } from './tinyasr/protocol';
 import { TranslationControl, TranslationLine } from './translation/TranslationPreview';
 import { useLiveTranslation, type LiveTranslation } from './translation/useLiveTranslation';
+import { sentenceKey, useLiveVoice } from './voice/useLiveVoice';
+import { VoicePreviewControl } from './voice/VoicePreview';
 
 type Phase = 'loading' | 'ready' | 'starting' | 'listening' | 'error';
 
@@ -90,6 +92,8 @@ export default function App() {
   const translation = useLiveTranslation(captionLang);
   const translationRef = useRef<LiveTranslation>(translation);
   translationRef.current = translation;
+  // The spoken translation reads finished translations after they are on screen; it never holds anything up.
+  const voice = useLiveVoice(translation);
 
   // Worker messages
   useEffect(() => {
@@ -310,6 +314,7 @@ export default function App() {
   };
 
   const stop = () => {
+    voice.stop();
     stopMic();
     send(getWorker(), { type: 'stop' });
     setNoSound(false);
@@ -332,6 +337,7 @@ export default function App() {
   };
 
   const changeCaptionLang = (l: CaptionLang) => {
+    voice.stop();
     setCaptionLang(l);
     captionLangRef.current = l;
     // One session takes one language: a change starts a new session on the same microphone.
@@ -342,6 +348,7 @@ export default function App() {
     setCaptions(emptyCaptions);
     setAnnouncement('');
     translation.clear();
+    voice.stop();
   };
 
   // Settled speaker names can end a sentence waiting for translation.
@@ -456,6 +463,7 @@ export default function App() {
           onVoices={onSpeakerVoices}
         />
         <TranslationControl tr={translation} spoken={captionLang} />
+        <VoicePreviewControl voice={voice} />
       </div>
 
       <div className="status-row">
@@ -517,6 +525,7 @@ export default function App() {
           tr={translation}
           committed={captions.committed}
           nameOf={(w) => (namesOn ? labelText(w.speaker) : '')}
+          notSpoken={(s) => (voice.on && voice.queue.unspeakable.includes(sentenceKey(s.route, s.id)) ? t('voice.notSpoken') : null)}
         />
       </main>
       {/* Screen readers hear whole committed phrases, never each partial word. */}

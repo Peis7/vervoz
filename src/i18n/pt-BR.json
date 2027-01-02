@@ -289,5 +289,16 @@
   "vtest.packageEngine": "Motor de voz",
   "vtest.packageModel": "Modelo de voz: {lang}",
   "vtest.packageVoice": "{voice}: {lang}",
-  "vtest.savedTitle": "Arquivos de voz neste dispositivo"
+  "vtest.savedTitle": "Arquivos de voz neste dispositivo",
+  "voice.switch": "Ler a tradução em voz alta (prévia)",
+  "voice.phase.needsTranslation": "Ligue a tradução primeiro.",
+  "voice.phase.unavailable": "Ainda não há voz para {lang}.",
+  "voice.phase.loading": "Carregando a voz…",
+  "voice.phase.ready": "Pronta: {voice}, {lang}",
+  "voice.phase.speaking": "Falando",
+  "voice.phase.behind": "Atrasada, pulando frases",
+  "voice.phase.crashed": "A voz parou por um erro. As legendas e a tradução continuam.",
+  "voice.phase.engine": "A voz não conseguiu iniciar neste navegador. As legendas e a tradução continuam.",
+  "voice.vervozMissing": "A voz do Vervoz ainda não foi adicionada, então é usada a voz do modelo alba.",
+  "voice.notSpoken": "não lida em voz alta: um número não estava claro"
 }

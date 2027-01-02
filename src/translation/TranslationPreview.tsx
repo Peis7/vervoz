@@ -89,10 +89,13 @@ export function TranslationLine({
   tr,
   committed,
   nameOf,
+  notSpoken,
 }: {
   tr: LiveTranslation;
   committed: readonly Word[];
   nameOf: (w: Word) => string;
+  /** The spoken voice's note for a sentence it did not read aloud (VOICE.md V38), if any. */
+  notSpoken?: (s: LiveSentence) => string | null;
 }) {
   const { t } = useI18n();
   if (!tr.on || tr.phase !== 'ready') return null;
@@ -115,7 +118,10 @@ export function TranslationLine({
             <span key={s.id} className="translation-sentence">
               {who && <span className="who">{who}</span>}
               {s.state === 'done' ? (
-                s.translation
+                <>
+                  {s.translation}
+                  {notSpoken?.(s) && <span className="muted"> ({notSpoken(s)})</span>}
+                </>
               ) : s.state === 'skipped' || s.state === 'failed' ? (
                 <span className="muted">{t('translation.notTranslated')}</span>
               ) : null}{' '}

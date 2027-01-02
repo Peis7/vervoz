@@ -171,7 +171,7 @@ Do the Bergamot speed test first. If translation is too slow, this step has to w
 1. **Voice test page.** Load Pocket TTS Spanish with `phonon-tts` and the `alba` voice, which needs no recording. Speak 10 sentences, including numbers written out. Our test already showed that it runs, so the question now is **the owner's own laptop**: time to first sound, speed and memory, alone and then with TinyASR, CAM++ and Bergamot. **Show the owner these numbers and let them listen before going on.** *(Built 2027-01-01: `voice-test.html`; see "Step 1 results". Waiting for the owner.)*
 2. **Recorded voice.** The owner records and exports it. Compare it with the model voice in all three languages. *(Prepared 2027-01-01: see "Step 2 status". On 2027-01-01 the owner chose to test without a recorded voice for now: `alba` is used until a recording, its export and the speaker's written permission exist. D35 still stands: the recorded voice becomes the default when it is added.)*
 3. **Model list and downloads.** *(Built 2027-01-01; see "Step 3 results". "Download only the language being spoken" is read as the language the voice speaks, which is the translation language (V22); this reading was reported to the owner with step 1.)*
-4. **Connect to finished translations**, with the queue and skipping.
+4. **Connect to finished translations**, with the queue and skipping. *(Built 2027-01-01 with a temporary preview switch; see "Step 4 results".)*
 5. **Interface and settings.**
 6. **Offline test and a trial** with a listener who does not understand the speaker.
 
@@ -268,6 +268,23 @@ Checked on 2027-01-01, headless Firefox 162, production build:
 - 11 unit tests: only the chosen language and voice are requested, a second language does not fetch the engine again, nothing is requested offline once saved, "offline" is shown when nothing is saved, a file that fails twice is refused and not saved, the free space check, the lock names, and the separate cache.
 
 Not checked: a real internet outage and a full disk in the browser (unit tests only), two tabs at once, Chrome and Edge. The order against the other downloads (V53: the voice last) belongs to the interface, step 5.
+
+## Step 4 results
+
+Built 2027-01-01.
+
+- **Numbers for the voice** (`src/voice/numbers.ts`, V38): cardinals, decimals, money ($, US$, €, £, R$ and the codes USD, EUR, GBP, BRL, with cents and "million"), percentages, degrees, times (3:30, 10:00 p.m., 18h30), dates with a year, English month dates and years, ordinals (3rd; 3.º, 3er, 1.ª; 1º, 3ª), ranges, negative numbers, and codes or phone numbers digit by digit. Spanish says "tres y media", "veintiún kilómetros", "tercer piso"; Portuguese is Brazilian ("dezesseis", "mil duzentos e cinquenta", "duas e quinze"); English years are said as years ("nineteen ninety-five") after words such as "in" or "since". The captions keep their digits.
+- **Refused, so the sentence is skipped and marked** ("not read aloud: a number was unclear" beside it): a separator in the other language's style ("1.250" or "2,5" in English; "1,250" or "2.5" in Spanish and Portuguese), a slash date without a year (it could be a fraction), an English slash date whose order is unclear (03/04), impossible times and dates, ordinals over 99, and anything that still has a digit after conversion.
+- Known limit: Spanish and Portuguese use the masculine forms ("veintiún personas", "dois pessoas"). The gender may be wrong; the number is not.
+- **The queue** (`src/voice/queue.ts`): finished translated sentences of the current language only, in order, one at a time; more than two sentences or 10 s of speech waiting skips the oldest and shows "Behind, skipping" until it catches up; the sentence being spoken is never cut; each sentence is spoken at most once (V35); sentences already on screen when the voice is turned on are not read out; stop empties it at once.
+- **In the app** (`src/voice/useLiveVoice.ts`), behind a temporary switch under Translation, off every time the app opens (V20) and usable only while translation is ready (V21): it downloads the voice for the translation language, loads it from the saved files, speaks through the queue, and stops at once on Stop, Clear, a caption language change or a new translation language (V37). A new translation language reloads the voice in that language. Switching off disposes the engine (V45). An engine failure restarts it once, then turns the voice off with a message; captions and translation continue (V46). Speaker names are not read (V36). While the Vervoz voice is not added, it says so and uses `alba` (V12).
+
+Checked on 2027-01-01:
+
+- 72 unit tests of the number rules in the three languages, including the refused cases; 9 of the queue.
+- The real app in headless Firefox, production build, synthetic Spanish speech: the voice switch was off at start. With translation to English on, turning the voice on downloaded and loaded it in 8.6 s from the local server. The caption "La entrada cuesta 25 $." was translated "Admission costs $25." and reached the voice as "Admission costs twenty-five dollars."; the screen kept "$25". Caption event to screen: median 1.2 ms with the voice off and 0.88 ms with it on (max 5.4 and 1.7 ms). Stop left it idle. Switching to Portuguese reloaded the voice in Portuguese, which received "…vinte e cinco…". Switching off removed it. Only the local server was contacted; storage held only the translation and voice files.
+
+Not checked: the "behind" skipping and a crash restart in the browser (unit tests only), listening by ear, Chrome and Edge. Bergamot turned "25 $" into "25 dispositivos móveis" in Portuguese: a translation mistake the voice repeats faithfully (V27 warns about this).
 
 ### SHA-256 of the engine files
 

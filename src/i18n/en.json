@@ -289,5 +289,16 @@
   "vtest.packageEngine": "Voice engine",
   "vtest.packageModel": "Voice model: {lang}",
   "vtest.packageVoice": "{voice}: {lang}",
-  "vtest.savedTitle": "Voice files on this device"
+  "vtest.savedTitle": "Voice files on this device",
+  "voice.switch": "Read the translation aloud (preview)",
+  "voice.phase.needsTranslation": "Turn translation on first.",
+  "voice.phase.unavailable": "No voice for {lang} yet.",
+  "voice.phase.loading": "Loading the voice…",
+  "voice.phase.ready": "Ready: {voice}, {lang}",
+  "voice.phase.speaking": "Speaking",
+  "voice.phase.behind": "Behind, skipping",
+  "voice.phase.crashed": "The voice stopped after an error. Captions and translation continue.",
+  "voice.phase.engine": "The voice could not start in this browser. Captions and translation continue.",
+  "voice.vervozMissing": "The Vervoz voice is not added yet, so the model voice alba is used.",
+  "voice.notSpoken": "not read aloud: a number was unclear"
 }
