@@ -1,5 +1,6 @@
-// Voice test (VOICE.md build step 1). Loads Pocket TTS Spanish with phonon-tts and the "alba" voice, from checked
-// files only, speaks ten fixed sentences and shows the time to first sound, the speed against real time and the
+// Voice test (VOICE.md build steps 1 and 2). Loads Pocket TTS in Spanish, English or Portuguese with phonon-tts, with
+// the "alba" voice and, once approved, the Vervoz voice, from checked files only. It speaks ten fixed sentences, or one
+// sentence in each voice to compare them, and shows the time to first sound, the speed against real time and the
 // memory used. TinyASR captions, CAM++ speaker names and Bergamot translation can run at the same time, with the
 // app's own workers, to see whether they slow down.
 //
@@ -18,9 +19,10 @@ import type { FromTranslation, ToTranslation } from '../../translation/protocol'
 import { SPANISH_SENTENCES } from '../../translation/test/sentences';
 import { meanBetween, median, type TimedSample } from '../../translation/test/stats';
 import { VoiceEngine, type FileTiming, type LoadInfo } from '../engine';
+import { VOICE_LANGS, VOICE_MODELS, VOICE_NAMES, type VoiceLang, type VoiceName } from '../manifest';
 import { VoicePlayer } from '../player';
 import { MEMORY_CHANNEL, type MemoryReport } from '../protocol';
-import { VOICE_SENTENCES } from './sentences';
+import { VOICE_SENTENCES_BY_LANG } from './sentences';
 
 const MB = 1e6;
 const MIB = 1048576;
@@ -40,6 +42,8 @@ interface SentenceResult {
 
 interface Run {
   n: number;
+  lang: VoiceLang;
+  voice: VoiceName;
   asr: boolean;
   speaker: boolean;
   translation: boolean;
@@ -77,6 +81,11 @@ export function VoiceTestPage() {
   const [pageMemory, setPageMemory] = useState<number | 'measuring' | 'unavailable' | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [playSound, setPlaySound] = useState(true);
+  const [voiceLang, setVoiceLang] = useState<VoiceLang>('es');
+  const [loadedLang, setLoadedLang] = useState<VoiceLang | null>(null);
+  // The Vervoz voice first (V11), when it is on the approved list; otherwise the page says it is missing (V12).
+  const [voice, setVoice] = useState<VoiceName>(VOICE_MODELS.es.voices.vervoz ? 'vervoz' : 'alba');
+  const [playing, setPlaying] = useState<string | null>(null);
   const [volume, setVolume] = useState(0.8);
   const [step, setStep] = useState(0);
   const [runs, setRuns] = useState<Run[]>([]);
@@ -144,16 +153,21 @@ export function VoiceTestPage() {
     engineRef.current = null;
     voiceBytes.current = null;
     setVoiceMiB(null);
+    setLoadedLang(null);
+    const lang = voiceLang;
+    const voices = VOICE_NAMES.filter((v) => VOICE_MODELS[lang].voices[v]);
     try {
       const engine = await VoiceEngine.load({
-        lang: 'es',
-        voice: 'alba',
+        lang,
+        voices,
         threads: THREADS,
         baseUrl: `${import.meta.env.BASE_URL}voice/`,
         onFile: (f) => setFiles((fs) => [...fs, f]),
       });
       engineRef.current = engine;
       setInfo(engine.info);
+      setLoadedLang(lang);
+      if (!voices.includes(voice)) setVoice(voices[0]);
       setPhase('ready');
     } catch (err) {
       const kind = (err as { kind?: string }).kind;
@@ -174,12 +188,38 @@ export function VoiceTestPage() {
     voiceBytes.current = null;
     setVoiceMiB(null);
     setInfo(null);
+    setLoadedLang(null);
     setPhase('idle');
+  };
+
+  /** Speaks one sentence in one voice, to compare voices by ear. */
+  const playOne = async (text: string, v: VoiceName, key: string) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    setProblem(null);
+    setPhase('speaking');
+    setPlaying(key);
+    stopRef.current = false;
+    if (!playerRef.current) playerRef.current = new VoicePlayer(engine.info.sampleRate);
+    const player = playerRef.current;
+    player.volume = volume;
+    await player.resume();
+    try {
+      player.startSentence();
+      await engine.speak(text, (pcm) => player.play(pcm), v);
+      await player.drained();
+    } catch (err) {
+      setProblem({ key: 'vtest.errorSpeak', vars: { detail: errName(err) } });
+    }
+    setPlaying(null);
+    setPhase(engineRef.current ? 'ready' : 'idle');
   };
 
   const run = async () => {
     const engine = engineRef.current;
-    if (!engine) return;
+    if (!engine || !loadedLang) return;
+    const lang = loadedLang;
+    const v = voice;
     setProblem(null);
     setCopied(false);
     setPhase('speaking');
@@ -200,11 +240,11 @@ export function VoiceTestPage() {
     }, 20);
     const start = performance.now();
     try {
-      for (const [i, text] of VOICE_SENTENCES.entries()) {
+      for (const [i, text] of VOICE_SENTENCES_BY_LANG[lang].entries()) {
         if (stopRef.current) break;
         setStep(i + 1);
         player.startSentence();
-        const r = await engine.speak(text, (pcm) => (playSound ? player.play(pcm) : pcm.fill(0)));
+        const r = await engine.speak(text, (pcm) => (playSound ? player.play(pcm) : pcm.fill(0)), v);
         if (r.cancelled) break;
         out.push(r);
         // One sentence at a time, as in the app: the next starts when this one has been heard.
@@ -222,6 +262,8 @@ export function VoiceTestPage() {
       ...rs,
       {
         n: rs.length + 1,
+        lang,
+        voice: v,
         ...flags,
         sentences: out,
         gaps: player.gaps,
@@ -467,7 +509,8 @@ export function VoiceTestPage() {
 
   const withText = (r: Run) => {
     const parts = [r.asr && t('vtest.withAsr'), r.speaker && t('vtest.withSpeaker'), r.translation && t('vtest.withMt')].filter(Boolean);
-    return parts.length ? t('vtest.runWith', { n: r.n, parts: parts.join(', ') }) : t('vtest.runAlone', { n: r.n });
+    const what = { n: r.n, lang: t(`lang.${r.lang}` as MessageKey), voice: voiceLabel(r.voice) };
+    return parts.length ? t('vtest.runWith', { ...what, parts: parts.join(', ') }) : t('vtest.runAlone', what);
   };
 
   const summary = (r: Run) => {
@@ -536,7 +579,11 @@ export function VoiceTestPage() {
     }
   };
 
+  const voiceLabel = (v: VoiceName) => (v === 'vervoz' ? t('vtest.voiceVervoz') : t('vtest.voiceModel', { name: v }));
   const busy = phase === 'loading' || phase === 'speaking';
+  const shownLang = loadedLang ?? voiceLang;
+  const sentences = VOICE_SENTENCES_BY_LANG[shownLang];
+  const loadedVoices = engineRef.current?.voices ?? [];
   const captionText = wordsToText(captions.committed.slice(-24));
   const loadedFileMB = files.reduce((n, f) => n + f.bytes, 0) / MB;
 
@@ -569,13 +616,24 @@ export function VoiceTestPage() {
 
         <section aria-labelledby="vt-load">
           <h2 id="vt-load">{t('vtest.loadTitle')}</h2>
+          <label className="field">
+            <span>{t('vtest.language')}</span>
+            <select value={voiceLang} onChange={(e) => setVoiceLang(e.target.value as VoiceLang)} disabled={busy || engineRef.current !== null}>
+              {VOICE_LANGS.map((l) => (
+                <option key={l} value={l}>
+                  {t(`lang.${l}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!VOICE_MODELS[voiceLang].voices.vervoz && <p className="vtest-warning">{t('vtest.vervozMissing')}</p>}
           {engineRef.current ? (
             <button type="button" onClick={unloadVoice} disabled={busy}>
               {t('vtest.unload')}
             </button>
           ) : (
             <button type="button" className="primary" onClick={() => void loadVoice()} disabled={busy}>
-              {t('vtest.load')}
+              {t('vtest.load', { lang: t(`lang.${voiceLang}` as MessageKey) })}
             </button>
           )}
           <p role="status">
@@ -692,6 +750,16 @@ export function VoiceTestPage() {
 
         <section aria-labelledby="vt-run">
           <h2 id="vt-run">{t('vtest.runTitle')}</h2>
+          <label className="field">
+            <span>{t('vtest.voice')}</span>
+            <select value={voice} onChange={(e) => setVoice(e.target.value as VoiceName)} disabled={busy}>
+              {VOICE_NAMES.map((v) => (
+                <option key={v} value={v} disabled={!VOICE_MODELS[shownLang].voices[v]}>
+                  {VOICE_MODELS[shownLang].voices[v] ? voiceLabel(v) : t('vtest.voiceNotAdded', { voice: voiceLabel(v) })}
+                </option>
+              ))}
+            </select>
+          </label>{' '}
           <label className="check">
             <input type="checkbox" checked={playSound} onChange={(e) => setPlaySound(e.target.checked)} disabled={busy} />
             <span>{t('vtest.playSound')}</span>
@@ -717,13 +785,27 @@ export function VoiceTestPage() {
             </button>
           </p>
           <p role="status">
-            {phase === 'speaking' && t('vtest.speaking', { n: step, total: VOICE_SENTENCES.length })}
+            {phase === 'speaking' && playing === null && t('vtest.speaking', { n: step, total: sentences.length })}
             {phase === 'speaking' && <span className="translation-badge">{t('vtest.aiVoice')}</span>}
           </p>
-          <ol className="vtest-sentences" lang="es">
-            {VOICE_SENTENCES.map((s, i) => (
-              <li key={i} aria-current={phase === 'speaking' && step === i + 1 ? 'step' : undefined}>
-                {s}
+          <p>{t('vtest.compareHelp')}</p>
+          <ol className="vtest-sentences" lang={shownLang}>
+            {sentences.map((s, i) => (
+              <li key={i} aria-current={phase === 'speaking' && (playing === null ? step === i + 1 : playing.startsWith(`${i}:`)) ? 'step' : undefined}>
+                {s}{' '}
+                {loadedVoices.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    className="vtest-play"
+                    lang={appLang}
+                    onClick={() => void playOne(s, v, `${i}:${v}`)}
+                    disabled={phase !== 'ready'}
+                    aria-label={t('vtest.playOneLabel', { n: i + 1, voice: voiceLabel(v) })}
+                  >
+                    {t('vtest.playOne', { voice: voiceLabel(v) })}
+                  </button>
+                ))}
               </li>
             ))}
           </ol>

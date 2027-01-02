@@ -13,6 +13,9 @@
 //
 //   npm run fetch-models                       download
 //   npm run fetch-models -- --from <dir>       copy TinyASR from a local checkout of the pinned commit instead
+//   npm run fetch-models -- --voice-from <dir> also copy the Vervoz voice files (vervoz-es/en/pt.safetensors) from a
+//                                              folder on this computer. They have no public URL yet, and are listed
+//                                              by fingerprint only once the speaker's written permission is confirmed.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -38,6 +41,8 @@ const translation = {
 };
 const fromIdx = process.argv.indexOf('--from');
 const fromDir = fromIdx > 0 ? resolve(process.argv[fromIdx + 1]) : null;
+const voiceIdx = process.argv.indexOf('--voice-from');
+const voiceDir = voiceIdx > 0 ? resolve(process.argv[voiceIdx + 1]) : null;
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
@@ -48,6 +53,7 @@ async function download(url) {
 }
 
 function getBytes(entry) {
+  if (entry.local) return readFile(join(voiceDir, entry.local));
   if (entry.npm) return readFile(join(root, 'node_modules', entry.npm));
   if (entry.url) return download(entry.url);
   if (fromDir) return readFile(join(fromDir, entry.upstream));
@@ -71,8 +77,20 @@ for (const [dir, list] of [['tinyasr', tinyasr], ['speaker', speaker], ['transla
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
     }
+    if (entry.local && !voiceDir) {
+      console.log(`skipped  ${dir}/${name}: a local voice file; add -- --voice-from <folder> to copy it`);
+      continue;
+    }
     process.stdout.write(`fetching ${dir}/${name} ... `);
-    const bytes = await getBytes(entry);
+    let bytes;
+    try {
+      bytes = await getBytes(entry);
+    } catch (err) {
+      if (!entry.local || err.code !== 'ENOENT') throw err;
+      failed++;
+      console.log(`MISSING: ${entry.local} is not in ${voiceDir}`);
+      continue;
+    }
     const got = sha256(bytes);
     if (got !== entry.sha256) {
       failed++;

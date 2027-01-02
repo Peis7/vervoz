@@ -15,7 +15,7 @@ Needs Node 18.18 or newer.
 ```sh
 npm install
 npm run fetch-models   # downloads ~37 MB of TinyASR files, ~28 MB for speaker names, ~103 MB of translation
-                       # models and ~248 MB for the Spanish voice, and checks each fingerprint
+                       # models and ~700 MB for the voice in three languages, and checks each fingerprint
 npm run dev            # http://localhost:5173
 ```
 

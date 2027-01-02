@@ -8,3 +8,10 @@ public/voice/
 *.log
 .DS_Store
 .venv-ref/
+# Voice recordings (VOICE.md V8): a recording is never committed by accident. Voice files (.safetensors) stay out too:
+# they are added by fingerprint only, after the speaker's written permission (V9).
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.safetensors

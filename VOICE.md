@@ -66,9 +66,11 @@ The model version that can copy voices is behind a Hugging Face login. The owner
 ```bash
 uvx hf auth login
 uvx pocket-tts@4.0.1 export-voice recording.wav vervoz-es.safetensors --language spanish
-uvx pocket-tts@4.0.1 export-voice recording.wav vervoz-en.safetensors --language english
+uvx pocket-tts@4.0.1 export-voice recording.wav vervoz-en.safetensors --language english_2026-10
 uvx pocket-tts@4.0.1 export-voice recording.wav vervoz-pt.safetensors --language portuguese
 ```
+
+`english_2026-10`, not `english`: in 4.0.1 they are the same model, but `english` is an alias that a later version can move (see the traps). Checked in the `pocket-tts` 4.0.1 package on 2027-01-01: its `spanish`, `portuguese` and `english_2026-10` settings point to exactly the model revisions listed at the end of this file, for both the voice-copying model and the one we host.
 
 - **V7** Listen before using a file: `uvx pocket-tts@4.0.1 generate --language spanish --voice vervoz-es.safetensors --text "Hola, bienvenidos."`
 - **V8** Add `*.wav`, `*.mp3`, `*.m4a` and `*.flac` to `.gitignore`, so a recording is never committed by accident.
@@ -167,7 +169,7 @@ The public voice file is the biggest risk in this design. A speaker who is not c
 Do the Bergamot speed test first. If translation is too slow, this step has to wait.
 
 1. **Voice test page.** Load Pocket TTS Spanish with `phonon-tts` and the `alba` voice, which needs no recording. Speak 10 sentences, including numbers written out. Our test already showed that it runs, so the question now is **the owner's own laptop**: time to first sound, speed and memory, alone and then with TinyASR, CAM++ and Bergamot. **Show the owner these numbers and let them listen before going on.** *(Built 2027-01-01: `voice-test.html`; see "Step 1 results". Waiting for the owner.)*
-2. **Recorded voice.** The owner records and exports it. Compare it with the model voice in all three languages.
+2. **Recorded voice.** The owner records and exports it. Compare it with the model voice in all three languages. *(Prepared 2027-01-01: see "Step 2 status". Waiting for the owner's recording, export and confirmation of the speaker's written permission.)*
 3. **Model list and downloads.**
 4. **Connect to finished translations**, with the queue and skipping.
 5. **Interface and settings.**
@@ -238,6 +240,16 @@ Measured on this development machine (8 threads, 16 GB, heavily loaded), headles
 - Network: only the local server was contacted. Storage: nothing for the voice (the Bergamot files saved by the translation part were the only entry). The console showed only the engine's "loading model with quant=Q8 on cpu".
 
 Not checked: Chrome and Edge (not installed here), the owner's laptop, how it sounds to a person, a full hour, and the engine in Node (it stops with "unreachable" in Node 18, so the engine is tested in the browser only). The four models together use all 8 processor threads of a machine like the owner's (TinyASR up to 4, the voice 2, Bergamot and CAM++ 1 each).
+
+## Step 2 status
+
+Prepared 2027-01-01:
+
+- `.gitignore` ignores `*.wav`, `*.mp3`, `*.m4a` and `*.flac` (V8), and `*.safetensors`, so neither a recording nor a voice file can be committed by accident.
+- The English and Portuguese models, tokenizers and `alba` voices are on the approved list and fetched by `npm run fetch-models`, so the voices can be compared in all three languages.
+- The voice test page has a language choice, a voice choice (the Vervoz voice first, V11) and a button per sentence and voice to compare them by ear. Until the Vervoz voice is on the approved list, the page says it is missing and offers only `alba` (V12).
+- **How the Vervoz voice files get in:** only after the owner confirms the speaker's written permission (V9). Then their SHA-256 and size go into `src/voice/approved-files.json` with no URL, because hosting is not chosen. `npm run fetch-models -- --voice-from <folder>` copies them from a folder on the owner's computer into `public/voice/` (git-ignored), and refuses any file whose fingerprint does not match. The app checks them again before use, like every other file. The recording never enters the project.
+- Whether a voice file made with the voice-copying model loads in the model we host (V55) is answered when the first file arrives.
 
 ### SHA-256 of the engine files
 

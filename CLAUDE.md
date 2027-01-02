@@ -90,6 +90,7 @@ See `VOICE.md`. The approved list is `src/voice/approved-files.json`; the engine
 - **The engine's memory** is about 400 MB of WebAssembly with one language and one voice. Loading briefly holds the 219 MB model about three times. End the worker (`dispose()`) to free it.
 - **The engine stops with "unreachable" in Node 18**; it is tested in the browser only.
 - **The production CSP allows `blob:` in `connect-src`** for the voice. Do not add any other origin.
+- **A voice file works only with the model version that made it (V3).** Export English voices with `--language english_2026-10`, never the `english` alias. Never ask the owner for a Hugging Face password or token, and never put a recording in the project.
 
 ## Code conventions
 
@@ -106,7 +107,7 @@ See `VOICE.md`. The approved list is `src/voice/approved-files.json`; the engine
 Node 18.18 or newer.
 
 - `npm install`: install the pinned packages.
-- `npm run fetch-models`: put the approved model files in place and check every fingerprint: TinyASR into `public/tinyasr/`, CAM++ plus the onnxruntime-web `.wasm` into `public/speaker/`, the Bergamot packages plus its `.wasm` into `public/translation/`, and Pocket TTS (Spanish model, tokenizer, `alba` voice) plus the phonon-tts `.wasm` builds into `public/voice/` (all git-ignored). Each translation model is also checked unpacked against Mozilla's registry hash. Add `-- --from <dir>` to copy TinyASR from a local checkout of the pinned commit instead.
+- `npm run fetch-models`: put the approved model files in place and check every fingerprint: TinyASR into `public/tinyasr/`, CAM++ plus the onnxruntime-web `.wasm` into `public/speaker/`, the Bergamot packages plus its `.wasm` into `public/translation/`, and Pocket TTS (model, tokenizer and `alba` voice for Spanish, English and Portuguese) plus the phonon-tts `.wasm` builds into `public/voice/` (all git-ignored). Add `-- --voice-from <dir>` to copy the Vervoz voice files from a folder on this computer; they are listed by fingerprint only, with no URL, after the speaker's written permission (VOICE.md V9). Each translation model is also checked unpacked against Mozilla's registry hash. Add `-- --from <dir>` to copy TinyASR from a local checkout of the pinned commit instead.
 - `npm run dev`: dev server at http://localhost:5173 with the cross-origin isolation headers.
 - `npm test`: unit tests, plus end-to-end recognition on the real files when they are present and `espeak-ng` and `ffmpeg` are installed.
 - CAM++ check against the Python reference (part of `npm test`, skipped without the Python tools): `python3 -m venv .venv-ref && .venv-ref/bin/pip install -r scripts/requirements-reference.txt`, then `VERVOZ_PYTHON=.venv-ref/bin/python npm test`.

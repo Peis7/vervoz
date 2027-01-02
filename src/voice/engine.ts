@@ -10,7 +10,7 @@
 // dropped. Nothing here saves, sends or logs text or sound.
 import { PhononTTS } from 'phonon-tts';
 import { fetchApproved } from '../tinyasr/integrity';
-import { engineFiles, hasRelaxedSimd, POCKET_CONFIG, VOICE_FILES, VOICE_MODELS, type VoiceLang } from './manifest';
+import { engineFiles, hasRelaxedSimd, POCKET_CONFIG, VOICE_FILES, VOICE_MODELS, type VoiceLang, type VoiceName } from './manifest';
 import workerUrl from './voice.worker.ts?worker&url';
 
 export interface FileTiming {
@@ -42,7 +42,8 @@ export interface SpeakResult {
 
 export interface LoadOptions {
   lang: VoiceLang;
-  voice: string;
+  /** Voices to load; the first is the default for `speak`. */
+  voices: VoiceName[];
   threads: number;
   baseUrl: string;
   onFile?: (t: FileTiming) => void;
@@ -53,14 +54,17 @@ export class VoiceEngine {
 
   private constructor(
     private tts: PhononTTS | null,
-    private readonly voice: string,
+    readonly voices: VoiceName[],
     readonly info: LoadInfo,
   ) {}
 
   static async load(opts: LoadOptions): Promise<VoiceEngine> {
     const spec = VOICE_MODELS[opts.lang];
-    const voiceFile = spec.voices[opts.voice];
-    if (!voiceFile) throw new Error(`no voice ${opts.voice} for ${opts.lang}`);
+    const voiceFiles = opts.voices.map((v) => {
+      const f = spec.voices[v];
+      if (!f) throw new Error(`no voice ${v} for ${opts.lang}`);
+      return [v, f] as const;
+    });
     const relaxed = hasRelaxedSimd();
     const builds = engineFiles(relaxed);
     const files: FileTiming[] = [];
@@ -87,7 +91,8 @@ export class VoiceEngine {
       const tokenizer = blobUrl(await checked(spec.tokenizer), 'application/json');
       const config = blobUrl(JSON.stringify(POCKET_CONFIG), 'application/json');
       const weights = blobUrl(await checked(spec.model), 'application/octet-stream');
-      const voiceBytes = await checked(voiceFile);
+      const voiceBytes: (readonly [VoiceName, Uint8Array])[] = [];
+      for (const [v, f] of voiceFiles) voiceBytes.push([v, await checked(f)]);
 
       const t0 = performance.now();
       tts = await PhononTTS.load({
@@ -103,7 +108,7 @@ export class VoiceEngine {
         voices: [],
         ...(relaxed ? { wasmUrl: single, threadsWasmUrl: threaded } : { simdWasmUrl: single, threadsSimdWasmUrl: threaded }),
       });
-      await tts.addVoice(opts.voice, voiceBytes);
+      for (const [v, bytes] of voiceBytes) await tts.addVoice(v, bytes);
       const info: LoadInfo = {
         files,
         startMs: performance.now() - t0,
@@ -112,7 +117,7 @@ export class VoiceEngine {
         sampleRate: tts.sampleRate,
         relaxedSimd: relaxed,
       };
-      return new VoiceEngine(tts, opts.voice, info);
+      return new VoiceEngine(tts, opts.voices, info);
     } catch (err) {
       tts?.dispose();
       throw err;
@@ -126,10 +131,11 @@ export class VoiceEngine {
    * Speaks one sentence. `onSound` gets each piece of sound (mono, at `info.sampleRate`) as soon as it is made; the
    * caller plays it from memory. Resolves when the sentence is done or stopped.
    */
-  async speak(text: string, onSound: (pcm: Float32Array) => void): Promise<SpeakResult> {
+  async speak(text: string, onSound: (pcm: Float32Array) => void, voice: VoiceName = this.voices[0]): Promise<SpeakResult> {
     if (!this.tts) throw new Error('disposed');
+    if (!this.voices.includes(voice)) throw new Error('voice not loaded');
     const t0 = performance.now();
-    const stream = this.tts.stream(text, { voice: this.voice });
+    const stream = this.tts.stream(text, { voice });
     let cancelled = false;
     this.current = { cancel: () => ((cancelled = true), stream.cancel()) };
     let first: number | null = null;

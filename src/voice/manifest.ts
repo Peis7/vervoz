@@ -9,21 +9,37 @@ export const VOICE_FILES: Record<string, ApprovedEntry> = approved.files;
 /** The engine settings that worked for all three languages ("Tested engine settings" in VOICE.md). Our own file. */
 export const POCKET_CONFIG = pocketConfig;
 
-export type VoiceLang = 'es';
+export const VOICE_LANGS = ['es', 'en', 'pt'] as const;
+export type VoiceLang = (typeof VOICE_LANGS)[number];
+
+/** The Vervoz voice (the recorded one, first, V11) and the model voices offered. */
+export const VOICE_NAMES = ['vervoz', 'alba'] as const;
+export type VoiceName = (typeof VOICE_NAMES)[number];
 
 export interface VoiceModel {
   model: string;
   tokenizer: string;
-  /** Voice name → file. */
-  voices: Record<string, string>;
+  /** Voice → file, for the voices on the approved list. */
+  voices: Partial<Record<VoiceName, string>>;
+}
+
+/**
+ * The Vervoz voice is listed only once its files are on the approved list, which happens after the speaker's written
+ * permission is confirmed (V9). Until then it is absent, and the page says so instead of switching voices (V12).
+ */
+export function voiceModel(lang: VoiceLang, files: Record<string, unknown> = VOICE_FILES): VoiceModel {
+  const voices: Partial<Record<VoiceName, string>> = {};
+  for (const v of VOICE_NAMES) {
+    const name = v === 'vervoz' ? `vervoz-${lang}.safetensors` : `pocket-${lang}-${v}.safetensors`;
+    if (name in files) voices[v] = name;
+  }
+  return { model: `pocket-${lang}-model.safetensors`, tokenizer: `pocket-${lang}-tokenizer.json`, voices };
 }
 
 export const VOICE_MODELS: Record<VoiceLang, VoiceModel> = {
-  es: {
-    model: 'pocket-es-model.safetensors',
-    tokenizer: 'pocket-es-tokenizer.json',
-    voices: { alba: 'pocket-es-alba.safetensors' },
-  },
+  es: voiceModel('es'),
+  en: voiceModel('en'),
+  pt: voiceModel('pt'),
 };
 
 /**

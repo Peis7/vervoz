@@ -236,3 +236,4 @@ button.link { background: none; border: none; padding: 0; min-height: 0; color: 
 .vtest-side { margin-block: 12px; }
 .vtest-side h3 { margin-block: 4px; }
 .vtest-sentences li[aria-current='step'] { font-weight: 700; }
+.vtest-play { margin-inline-start: 6px; min-height: 32px; padding: 2px 10px; }
