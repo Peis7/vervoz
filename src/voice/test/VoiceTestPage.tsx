@@ -14,13 +14,15 @@ import { APP_LANG_NAMES, APP_LANGS, useI18n, type AppLang, type MessageKey } fro
 import type { FromSpeaker, ToSpeaker } from '../../speaker/protocol';
 import type { FromWorker, ToWorker } from '../../tinyasr/protocol';
 import { createDownloadManager } from '../../translation/browser-downloads';
-import type { DownloadManager } from '../../translation/downloads';
+import { ENGINE_PACKAGE, type DownloadManager, type DownloadStatus } from '../../translation/downloads';
 import type { FromTranslation, ToTranslation } from '../../translation/protocol';
 import { SPANISH_SENTENCES } from '../../translation/test/sentences';
 import { meanBetween, median, type TimedSample } from '../../translation/test/stats';
 import { VoiceEngine, type FileTiming, type LoadInfo } from '../engine';
 import { VOICE_LANGS, VOICE_MODELS, VOICE_NAMES, type VoiceLang, type VoiceName } from '../manifest';
+import { createVoiceDownloadManager, readSavedVoiceFile, voiceChoice, voicePackage, voiceStore } from '../downloads';
 import { VoicePlayer } from '../player';
+import { VoiceDownloadsPanel } from '../VoiceDownloadsPanel';
 import { MEMORY_CHANNEL, type MemoryReport } from '../protocol';
 import { VOICE_SENTENCES_BY_LANG } from './sentences';
 
@@ -31,7 +33,7 @@ const MT_ROUTE = ['es-en'];
 /** How often the translation load sends a sentence: a fast talk, about one finished sentence a second. */
 const MT_EVERY_MS = 1000;
 
-type Phase = 'idle' | 'loading' | 'ready' | 'speaking' | 'error';
+type Phase = 'idle' | 'download' | 'loading' | 'ready' | 'speaking' | 'error';
 type Side = 'off' | 'loading' | 'on';
 
 interface SentenceResult {
@@ -115,6 +117,16 @@ export function VoiceTestPage() {
   const mtBusy = useRef(false);
   const mtNext = useRef(0);
   const managerRef = useRef<DownloadManager | null>(null);
+
+  // Voice downloads: saved in their own cache, only the chosen language (VOICE.md step 3).
+  const [vdl, setVdl] = useState<DownloadStatus | null>(null);
+  const vmanagerRef = useRef<DownloadManager | null>(null);
+  if (!vmanagerRef.current) vmanagerRef.current = createVoiceDownloadManager(`${import.meta.env.BASE_URL}voice/`, setVdl);
+  const vmanager = vmanagerRef.current;
+  useEffect(() => {
+    // The browser may have deleted saved files since the last visit.
+    void vmanager.refresh();
+  }, [vmanager]);
   const rtfSamples = useRef<TimedSample[]>([]);
   const droppedSamples = useRef<TimedSample[]>([]);
   const camSamples = useRef<TimedSample[]>([]);
@@ -146,6 +158,15 @@ export function VoiceTestPage() {
 
   const loadVoice = async () => {
     setProblem(null);
+    const lang = voiceLang;
+    // Only what is missing for this language and voice is downloaded; with everything saved this needs no network.
+    setPhase('download');
+    await vmanager.want(voiceChoice(lang, voice));
+    const st = vmanager.status();
+    if (![ENGINE_PACKAGE, ...voiceChoice(lang, voice)].every((id) => st.packages[id]?.kind === 'saved')) {
+      setPhase('idle');
+      return;
+    }
     setPhase('loading');
     setFiles([]);
     setInfo(null);
@@ -154,12 +175,13 @@ export function VoiceTestPage() {
     voiceBytes.current = null;
     setVoiceMiB(null);
     setLoadedLang(null);
-    const lang = voiceLang;
-    const voices = VOICE_NAMES.filter((v) => VOICE_MODELS[lang].voices[v]);
+    // The chosen voice first, then the other voices of this language that are already saved.
+    const voices = [voice, ...VOICE_NAMES.filter((v) => v !== voice && st.packages[voicePackage(lang, v)]?.kind === 'saved')];
     try {
       const engine = await VoiceEngine.load({
         lang,
         voices,
+        read: readSavedVoiceFile(voiceStore()),
         threads: THREADS,
         baseUrl: `${import.meta.env.BASE_URL}voice/`,
         onFile: (f) => setFiles((fs) => [...fs, f]),
@@ -167,7 +189,6 @@ export function VoiceTestPage() {
       engineRef.current = engine;
       setInfo(engine.info);
       setLoadedLang(lang);
-      if (!voices.includes(voice)) setVoice(voices[0]);
       setPhase('ready');
     } catch (err) {
       const kind = (err as { kind?: string }).kind;
@@ -177,6 +198,8 @@ export function VoiceTestPage() {
         kind ? { key: `error.${kind}` as MessageKey, vars: { file } } : { key: 'vtest.errorEngine', vars: { detail: err instanceof Error ? err.message.slice(0, 300) : 'Error' } },
       );
       setPhase('error');
+      // A saved file that failed its check again was deleted: show it as missing.
+      void vmanager.refresh();
     }
   };
 
@@ -580,7 +603,7 @@ export function VoiceTestPage() {
   };
 
   const voiceLabel = (v: VoiceName) => (v === 'vervoz' ? t('vtest.voiceVervoz') : t('vtest.voiceModel', { name: v }));
-  const busy = phase === 'loading' || phase === 'speaking';
+  const busy = phase === 'download' || phase === 'loading' || phase === 'speaking';
   const shownLang = loadedLang ?? voiceLang;
   const sentences = VOICE_SENTENCES_BY_LANG[shownLang];
   const loadedVoices = engineRef.current?.voices ?? [];
@@ -626,7 +649,18 @@ export function VoiceTestPage() {
               ))}
             </select>
           </label>
+          <label className="field">
+            <span>{t('vtest.voice')}</span>
+            <select value={voice} onChange={(e) => setVoice(e.target.value as VoiceName)} disabled={busy || engineRef.current !== null}>
+              {VOICE_NAMES.map((v) => (
+                <option key={v} value={v} disabled={!VOICE_MODELS[voiceLang].voices[v]}>
+                  {VOICE_MODELS[voiceLang].voices[v] ? voiceLabel(v) : t('vtest.voiceNotAdded', { voice: voiceLabel(v) })}
+                </option>
+              ))}
+            </select>
+          </label>
           {!VOICE_MODELS[voiceLang].voices.vervoz && <p className="vtest-warning">{t('vtest.vervozMissing')}</p>}
+          <VoiceDownloadsPanel manager={vmanager} status={vdl} lang={voiceLang} voice={voice} voiceLabel={voiceLabel} disabled={busy || engineRef.current !== null} />
           {engineRef.current ? (
             <button type="button" onClick={unloadVoice} disabled={busy}>
               {t('vtest.unload')}
@@ -637,6 +671,7 @@ export function VoiceTestPage() {
             </button>
           )}
           <p role="status">
+            {phase === 'download' && t('ttest.downloading')}
             {phase === 'loading' && t('vtest.loading', { mb: loadedFileMB.toFixed(1) })}
             {phase !== 'loading' && info && t('vtest.loaded')}
           </p>
@@ -750,16 +785,6 @@ export function VoiceTestPage() {
 
         <section aria-labelledby="vt-run">
           <h2 id="vt-run">{t('vtest.runTitle')}</h2>
-          <label className="field">
-            <span>{t('vtest.voice')}</span>
-            <select value={voice} onChange={(e) => setVoice(e.target.value as VoiceName)} disabled={busy}>
-              {VOICE_NAMES.map((v) => (
-                <option key={v} value={v} disabled={!VOICE_MODELS[shownLang].voices[v]}>
-                  {VOICE_MODELS[shownLang].voices[v] ? voiceLabel(v) : t('vtest.voiceNotAdded', { voice: voiceLabel(v) })}
-                </option>
-              ))}
-            </select>
-          </label>{' '}
           <label className="check">
             <input type="checkbox" checked={playSound} onChange={(e) => setPlaySound(e.target.checked)} disabled={busy} />
             <span>{t('vtest.playSound')}</span>

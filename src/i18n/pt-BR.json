@@ -213,12 +213,12 @@
   "translation.areaLabel": "Tradução: {lang}",
   "translation.automatic": "Tradução automática",
   "vtest.title": "Teste de voz",
-  "vtest.intro": "Testa o Pocket TTS, a voz que funciona neste dispositivo, em espanhol, inglês ou português, com a voz do modelo \"alba\" e, quando for adicionada, a voz do Vervoz. Ela fala 10 frases fixas, ou uma frase com cada voz para compará-las. Cada arquivo é verificado antes do uso. Nada é enviado nem salvo, e o som não é gravado. O aplicativo não muda.",
+  "vtest.intro": "Testa o Pocket TTS, a voz que funciona neste dispositivo, em espanhol, inglês ou português, com a voz do modelo \"alba\" e, quando for adicionada, a voz do Vervoz. Só o idioma escolhido é baixado e salvo neste dispositivo, depois que seus arquivos passam na verificação; eles são verificados de novo a cada uso. Ela fala 10 frases fixas, ou uma frase com cada voz para compará-las. Nenhum texto ou som é enviado ou salvo, e o som não é gravado. O aplicativo não muda.",
   "vtest.headphones": "Use fones de ouvido. Senão, o microfone vai ouvir esta voz e legendá-la.",
   "vtest.loadTitle": "1. Voz",
-  "vtest.load": "Carregar a voz: {lang}",
+  "vtest.load": "Carregar a voz: {lang} (baixa o que faltar)",
   "vtest.unload": "Tirar a voz da memória",
-  "vtest.loading": "Lendo e verificando os arquivos… {mb} MB verificados",
+  "vtest.loading": "Lendo e verificando os arquivos salvos… {mb} MB verificados",
   "vtest.loaded": "Voz pronta.",
   "vtest.colFile": "Arquivo",
   "vtest.colCheck": "Ler e verificar",
@@ -283,5 +283,11 @@
   "vtest.vervozMissing": "A voz do Vervoz para este idioma ainda não foi adicionada. Ela só é adicionada depois de confirmada a permissão por escrito de quem gravou. Até lá, só a voz do modelo pode ser ouvida.",
   "vtest.compareHelp": "Para comparar vozes, toque uma frase com cada voz.",
   "vtest.playOne": "▶ {voice}",
-  "vtest.playOneLabel": "Tocar a frase {n} com {voice}"
+  "vtest.playOneLabel": "Tocar a frase {n} com {voice}",
+  "vtest.downloadsTitle": "Arquivos da voz",
+  "vtest.choice": "{lang}, {voice}",
+  "vtest.packageEngine": "Motor de voz",
+  "vtest.packageModel": "Modelo de voz: {lang}",
+  "vtest.packageVoice": "{voice}: {lang}",
+  "vtest.savedTitle": "Arquivos de voz neste dispositivo"
 }

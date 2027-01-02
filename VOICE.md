@@ -170,7 +170,7 @@ Do the Bergamot speed test first. If translation is too slow, this step has to w
 
 1. **Voice test page.** Load Pocket TTS Spanish with `phonon-tts` and the `alba` voice, which needs no recording. Speak 10 sentences, including numbers written out. Our test already showed that it runs, so the question now is **the owner's own laptop**: time to first sound, speed and memory, alone and then with TinyASR, CAM++ and Bergamot. **Show the owner these numbers and let them listen before going on.** *(Built 2027-01-01: `voice-test.html`; see "Step 1 results". Waiting for the owner.)*
 2. **Recorded voice.** The owner records and exports it. Compare it with the model voice in all three languages. *(Prepared 2027-01-01: see "Step 2 status". On 2027-01-01 the owner chose to test without a recorded voice for now: `alba` is used until a recording, its export and the speaker's written permission exist. D35 still stands: the recorded voice becomes the default when it is added.)*
-3. **Model list and downloads.**
+3. **Model list and downloads.** *(Built 2027-01-01; see "Step 3 results". "Download only the language being spoken" is read as the language the voice speaks, which is the translation language (V22); this reading was reported to the owner with step 1.)*
 4. **Connect to finished translations**, with the queue and skipping.
 5. **Interface and settings.**
 6. **Offline test and a trial** with a listener who does not understand the speaker.
@@ -250,6 +250,24 @@ Prepared 2027-01-01:
 - The voice test page has a language choice, a voice choice (the Vervoz voice first, V11) and a button per sentence and voice to compare them by ear. Until the Vervoz voice is on the approved list, the page says it is missing and offers only `alba` (V12).
 - **How the Vervoz voice files get in:** only after the owner confirms the speaker's written permission (V9). Then their SHA-256 and size go into `src/voice/approved-files.json` with no URL, because hosting is not chosen. `npm run fetch-models -- --voice-from <folder>` copies them from a folder on the owner's computer into `public/voice/` (git-ignored), and refuses any file whose fingerprint does not match. The app checks them again before use, like every other file. The recording never enters the project.
 - Whether a voice file made with the voice-copying model loads in the model we host (V55) is answered when the first file arrives.
+
+## Step 3 results
+
+Built 2027-01-01, with the translation download code (`DownloadManager`, `readChecked`), made configurable without changing how translation works: its saved store, lock names and package list are now parameters, with translation's as defaults.
+
+- **Packages** (`src/voice/downloads.ts`): `engine` (the two `.wasm` builds this browser loads, 11.0 MB), one per language (model and tokenizer, 219.3 MB), and one per language and voice (6.2 MB for `alba`), downloaded when chosen (V15). The config is our own code. A language and its voice need 225.5 MB, plus the engine once: 236.5 MB for the first language.
+- **Only the chosen language** is downloaded (V52). Files are saved in their own cache, `vervoz-voice-v1`, never in translation's, and read back with `readChecked`, which checks each one again before the engine gets it. A file that no longer matches is deleted and offered again.
+- Progress, retries after 2, 5 and 15 s, one more download after a mismatch, the free space check, cancel, a lock per package between tabs (`vervoz-voice-…`) and Remove work as in translation. Removing a language removes its voices; the engine can be removed once no language is saved.
+- Loading from saved files holds the model about twice for a moment (the checked bytes and the `blob:` copy for the worker), instead of three times in step 1.
+
+Checked on 2027-01-01, headless Firefox 162, production build:
+
+- A fresh browser with Portuguese chosen offered "Download 236.5 MB" and asked the server only for the two engine builds and the Portuguese model, tokenizer and `alba`. Then it spoke. The cache held exactly those five files; nothing else was saved.
+- With every voice file removed from the server, Portuguese loaded from the saved files and spoke, with 0 requests for voice files. Spanish, not saved, failed with "The server did not provide…" and a Retry button.
+- A saved `alba` file altered inside the browser was refused, deleted, and offered again as "Download 6.2 MB"; the model stayed saved.
+- 11 unit tests: only the chosen language and voice are requested, a second language does not fetch the engine again, nothing is requested offline once saved, "offline" is shown when nothing is saved, a file that fails twice is refused and not saved, the free space check, the lock names, and the separate cache.
+
+Not checked: a real internet outage and a full disk in the browser (unit tests only), two tabs at once, Chrome and Edge. The order against the other downloads (V53: the voice last) belongs to the interface, step 5.
 
 ### SHA-256 of the engine files
 

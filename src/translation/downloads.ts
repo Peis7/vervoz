@@ -47,6 +47,8 @@ export interface DownloadDeps {
   sleep: (ms: number, signal: AbortSignal) => Promise<void>;
   /** Runs `fn` while holding a lock shared with other tabs. */
   lock: <T>(name: string, fn: () => Promise<T>) => Promise<T>;
+  /** Start of the lock names, so each part of the app locks its own packages. Translation's by default. */
+  lockPrefix?: string;
 }
 
 /** Waits before the 2nd, 3rd and 4th try after a dropped connection; then the user is asked to try again. */
@@ -250,7 +252,7 @@ export class DownloadManager {
     this.current = { id, ctrl, loaded: 0, total: this.bytesOf(id) };
     try {
       // Another tab may be downloading this package: wait for it, then skip what it saved.
-      await this.deps.lock(`vervoz-translation-${id}`, async () => {
+      await this.deps.lock(`${this.deps.lockPrefix ?? 'vervoz-translation-'}${id}`, async () => {
         for (const f of spec.files) {
           if (ctrl.signal.aborted) throw new DOMException('cancelled', 'AbortError');
           const entry = this.entry(f.name);

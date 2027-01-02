@@ -1,7 +1,9 @@
 // The browser's parts of the download logic: storage estimate and persistence, online state, and the Web Locks API
 // (so two tabs of the app download a package once).
 import { CacheFileStore } from './file-store';
-import { DownloadManager, type DownloadDeps, type DownloadStatus } from './downloads';
+import { DownloadManager, type DownloadDeps, type DownloadStatus, type PackageSpec } from './downloads';
+import type { FileStore } from './file-store';
+import type { ApprovedEntry } from '../tinyasr/integrity';
 import { PACKAGES, TRANSLATION_FILES } from './manifest';
 
 const sleep = (ms: number, signal: AbortSignal) =>
@@ -22,11 +24,24 @@ export async function freeBytes(): Promise<number | null> {
   }
 }
 
-export function browserDownloadDeps(baseUrl: string): DownloadDeps {
+/** What a part of the app downloads. Translation's by default; the voice passes its own (src/voice/downloads.ts). */
+export interface DownloadParts {
+  store: FileStore;
+  packages: readonly PackageSpec[];
+  table: Record<string, ApprovedEntry>;
+  lockPrefix: string;
+}
+
+const translationParts = (): DownloadParts => ({
+  store: new CacheFileStore(),
+  packages: PACKAGES,
+  table: TRANSLATION_FILES,
+  lockPrefix: 'vervoz-translation-',
+});
+
+export function browserDownloadDeps(baseUrl: string, parts: DownloadParts = translationParts()): DownloadDeps {
   return {
-    store: new CacheFileStore(),
-    packages: PACKAGES,
-    table: TRANSLATION_FILES,
+    ...parts,
     baseUrl,
     fetch: (input, init) => fetch(input, init),
     freeBytes,
@@ -38,6 +53,10 @@ export function browserDownloadDeps(baseUrl: string): DownloadDeps {
   };
 }
 
-export function createDownloadManager(baseUrl: string, onChange: (s: DownloadStatus) => void): DownloadManager {
-  return new DownloadManager(browserDownloadDeps(baseUrl), onChange);
+export function createDownloadManager(
+  baseUrl: string,
+  onChange: (s: DownloadStatus) => void,
+  parts?: DownloadParts,
+): DownloadManager {
+  return new DownloadManager(browserDownloadDeps(baseUrl, parts), onChange);
 }

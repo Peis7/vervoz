@@ -55,7 +55,7 @@ Security Policy at http://localhost:4173.
   receives speaker numbers and scores.
 - Translation files (the engine and the language packages) are saved in the browser's Cache API after their
   fingerprints match, and checked again each time they are read. Nothing else is saved there: no captions, no sound.
-- The voice test speaks from checked files only (`src/voice/approved-files.json`). Its sound is played from memory and
+- The voice test speaks from checked files only (`src/voice/approved-files.json`). They are saved in the browser's Cache API (`vervoz-voice-v1`, separate from translation) after their fingerprints match, only for the language chosen, and checked again each time they are read. Its sound is played from memory and
   dropped: it is never recorded, saved, exported or logged, and the voice engine's own cache is off.
 - The Privacy page in the app explains this in Spanish, English and Portuguese.
 

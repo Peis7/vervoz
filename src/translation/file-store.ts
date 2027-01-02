@@ -15,16 +15,25 @@ export interface FileStore {
 /** The key of one approved file: its name and fingerprint. */
 export const storeKey = (name: string, entry: ApprovedEntry): string => `${name}@${entry.sha256}`;
 
-/** The browser's Cache API, usable from the page and from workers. Keys become same-origin URLs. */
+/**
+ * The browser's Cache API, usable from the page and from workers. Keys become same-origin URLs. Each part of the app
+ * has its own cache and path: translation by default, the voice its own (src/voice/downloads.ts), so one never sees or
+ * prunes the other's files.
+ */
 export class CacheFileStore implements FileStore {
   static readonly CACHE = 'vervoz-translation-v1';
   private static readonly PREFIX = '/vervoz-saved/translation/';
 
+  constructor(
+    private readonly cacheName: string = CacheFileStore.CACHE,
+    private readonly prefix: string = CacheFileStore.PREFIX,
+  ) {}
+
   private cache(): Promise<Cache> {
-    return caches.open(CacheFileStore.CACHE);
+    return caches.open(this.cacheName);
   }
   private url(key: string): string {
-    return new URL(CacheFileStore.PREFIX + encodeURIComponent(key), self.location.origin).href;
+    return new URL(this.prefix + encodeURIComponent(key), self.location.origin).href;
   }
 
   async get(key: string): Promise<Uint8Array | null> {
@@ -45,8 +54,8 @@ export class CacheFileStore implements FileStore {
     const reqs = await (await this.cache()).keys();
     return reqs
       .map((r) => new URL(r.url).pathname)
-      .filter((p) => p.startsWith(CacheFileStore.PREFIX))
-      .map((p) => decodeURIComponent(p.slice(CacheFileStore.PREFIX.length)));
+      .filter((p) => p.startsWith(this.prefix))
+      .map((p) => decodeURIComponent(p.slice(this.prefix.length)));
   }
 }
 

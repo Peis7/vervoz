@@ -1,7 +1,7 @@
 // Our own small interface around the voice engine (VOICE.md V47: load, speak, stop, dispose), so it can be replaced.
 //
-// The package gets only files we have checked. Each file is downloaded from our own site and its SHA-256 checked
-// before the package sees it: the model, tokenizer and engine builds as blob: URLs of the checked bytes, the config
+// The package gets only files we have checked. Each file is read from the saved files (or downloaded from our own
+// site) and its SHA-256 checked before the package sees it: the model, tokenizer and engine builds as blob: URLs of the checked bytes, the config
 // from our own code, and the voice as bytes. Its own cache is off (it would save files without checking them), its
 // fallback .wasm paths point nowhere (see vite.config.ts), and without a `model` it would download from Hugging Face,
 // so one is always passed. It runs in its own worker, on the CPU, on the threads asked for.
@@ -45,7 +45,12 @@ export interface LoadOptions {
   /** Voices to load; the first is the default for `speak`. */
   voices: VoiceName[];
   threads: number;
-  baseUrl: string;
+  /**
+   * Where the checked bytes come from: saved files read back and checked again (the app, VOICE.md step 3), or, by
+   * default, a download from `baseUrl` checked in memory and not saved (the step 1 test).
+   */
+  read?: (name: string) => Promise<Uint8Array>;
+  baseUrl?: string;
   onFile?: (t: FileTiming) => void;
 }
 
@@ -72,7 +77,9 @@ export class VoiceEngine {
 
     const checked = async (name: string): Promise<Uint8Array> => {
       const t0 = performance.now();
-      const bytes = await fetchApproved(opts.baseUrl, name, undefined, fetch, VOICE_FILES);
+      const bytes = opts.read
+        ? await opts.read(name)
+        : await fetchApproved(opts.baseUrl ?? '/voice/', name, undefined, fetch, VOICE_FILES);
       const t = { name, bytes: bytes.length, ms: performance.now() - t0 };
       files.push(t);
       opts.onFile?.(t);
